@@ -28,3 +28,13 @@ url = "https://github.com/yzddmr6/onepluspad-2pro-mainline.git"
 commit = "7b862f9066dbc53f8646e7513188c7adb4400280"
 gpl_2_0_only = ["switch/erhai-switch", "switch/erhai-switch-install-ubuntu-images"]
 mit = ["switch/switch-common.sh"]
+
+[arch_erhai]
+repository = "https://github.com/shaklow/arch-erhai"
+commit = "09bfd7e867111f7f1476e10a2b7a2d5275e9305b"
+reference = "https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/tag/4.5.0"
+mu_fd_sha256 = "08d6e30931e883b53da1da7e009ceb2e1e2fcf7c11ba0ba65fbdc1030120edef"
+# Hash of the loaded code, excluding the patch tool's 64-byte dummy Image header.
+shellcode_bytes = 128
+shellcode_sha256 = "01b14b82bd74dffd24db7f27fe334f02eb7d5230a97df6a3379423d44a7743e8"
+android_efi_sha256 = "ce8e5905c64f29db15cfaf9f0aebfcd6a1abaae19d4cad9f0c0393f84e586fd5"

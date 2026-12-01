@@ -41,6 +41,12 @@ Each entry names the upstream, the pinned revision, its licence, the files
 taken and what was changed here. Entries are added in the same commit that
 imports the code.
 
+TheMojoMan/oneplus-erhai-omarchy 4.5.0 (Arch Erhai reference)
+  pins/boot-select.lock.toml records the reference hashes used by the rEFInd
+  builder. The builder derives a macOS request application from the user's
+  local AndroidBootPkg.efi by replacing its request value. The reference EFI,
+  Mu firmware and derived binaries are external inputs and outputs.
+
 The Piano* driver names, piano-* boot arguments and kern.piano_* sysctls are
 kept from UniXNU-xiaomipad8pro, where piano is the Xiaomi Pad 8 Pro codename
 (the same SM8750 SoC). They are built from pinned upstream sources with this

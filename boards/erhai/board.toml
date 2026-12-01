@@ -83,6 +83,17 @@ kernel_load = 0xa8000000
 initrd_top = 0xb7fff000
 dtb_window = 0x201000
 
+[boot.refind]
+# Omarchy 4.5.0 ShellCode.Erhai.bin and AndroidBootPkg.efi; see the arch_erhai pin.
+request_base = 0x82600000
+request_stride = 0x10000
+request_slots = 10
+android_request = 0x0000000C0DEADDED
+macos_request = 0x0000000C0DEAAC64
+mu_fd_base = 0xA7100000
+mu_fd_bytes = 0x300000
+boot_partition_bytes = 0x6000000
+
 # Linux sm8750-erhai.dts at 658c139dd9f3f51acd019545febb65f7a7956be2.
 [wifi]
 wlan_en = 16

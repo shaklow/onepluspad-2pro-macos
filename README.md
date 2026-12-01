@@ -94,6 +94,8 @@
 
 双系统安装、升级与恢复 Android，见[安装、升级与恢复](docs/INSTALL.md)。
 
+使用 Arch Erhai 的 Mu-Silicium / rEFInd 时，见[实验性多系统启动](boot/refind/README.md)。
+
 ## 常见问题
 
 <details>

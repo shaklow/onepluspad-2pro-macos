@@ -94,6 +94,8 @@ Put the tablet in fastboot mode and connect it to the host with the cable. `DEVI
 
 Dual-boot installation, upgrades and restoring Android are covered in [Install, upgrade and recovery](docs/INSTALL.en.md).
 
+For Arch Erhai with Mu-Silicium and rEFInd, see the [experimental multiboot entry](boot/refind/README.en.md).
+
 ## FAQ
 
 <details>
