@@ -49,6 +49,21 @@ The command defaults to a read-only preview. Check it and add `--execute`. The i
 
 **The first execution clears data on the three dedicated macOS partitions.** The existing GPT, Android user data, and Arch system and data partitions are preserved. If the partitions do not exist yet, reserve them based on the actual disk layout. Upstream `--layout dual` repartitions for Ubuntu and erases existing data.
 
+When the macOS ESP has no calibration pack, the installer reads this tablet's calibration from `persist` in read-only mode and adds a pack. Installation continues if calibration is unavailable. A later update can add the missing pack.
+
+## Update and roll back while keeping data
+
+Build a new `bundle-refind` with the original layout and Data capacity. Keep the candidate directory used for installation. Its `boot-refind.img` must match the current `boot_a`. From bootloader fastboot, preview the update.
+
+```sh
+python3 tools/install update --serial DEVICE_SERIAL \
+  --bundle /path/to/new-build/bundle-refind \
+  --refind-candidate /path/to/installed-refind-candidate \
+  --refind-esp-partuuid ESP_PARTUUID --work /path/to/private-update
+```
+
+Add `--execute` after reviewing the plan. The installer checks the memory map, installed `boot_a`, candidate macOS loader, installed system volume identity and Data capacity. It saves the previous `BOOT.BIN` and `VERSION` under `--work/update-backup/`, updates them on `macos_esp`, and verifies the written files. The Data and system volumes, Arch ESP, `boot_a`, and GPT are preserved. If the new bundle requires a different macOS loader, the update stops before any write. To roll back, run the same command with the previous compatible `bundle-refind`.
+
 ## Interruption and rollback
 
 After an interruption, rerun with the same bundle, candidate, and `--work`. Volumes that passed verification are skipped. The installer stops if the `boot_a` digest matches neither the original nor the candidate. From bootloader fastboot, you can flash back `--work/backup/boot_a.img`. From Arch, restore `--work/backup/refind.conf` to the rEFInd ESP and remove the added `EFI/BOOT/refind-erhai-macos.conf` and `EFI/tools/RequestMacOS.efi`. Keep the backups for recovery.

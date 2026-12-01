@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Install macOS into preallocated volumes alongside the existing Arch rEFInd setup."""
+"""Install and update macOS alongside the existing Arch rEFInd setup."""
 from contextlib import contextmanager
 from dataclasses import asdict
 import fcntl
@@ -13,6 +13,7 @@ import uuid
 
 from layout import ANDROID, CFG, EFI, GIB, LINUX, REPO, SECTOR, TYPES, need, overlay_capacity_mib, parse, validate_disk
 from main import Installer, digest, save_json
+import sensors
 from sparse import empty_overlay, encode, overlay_header_block
 from transport import quote
 
@@ -60,7 +61,7 @@ class RefindInstaller(Installer):
     def validate_layout(self, table):
         return validate_refind(table, self.args.refind_esp_partuuid)
 
-    def prepare(self):
+    def prepare(self, update=False):
         build = runpy.run_path(str(REPO / 'tools/boot-build-refind.py'))
         candidate = self.args.refind_candidate.resolve()
         self.report = json.loads((candidate / 'refind-boot.json').read_text())
@@ -76,20 +77,31 @@ class RefindInstaller(Installer):
         need(self.manifest['layout'] == 'refind', 'Use a bundle built with --layout refind')
         self.verify_files(['boot_macos', 'payload', 'version'])
         shim = build['FORMAT']['macos_shim'](self.file('boot_macos'))
-        need(build['sha'](shim) == self.report['macos_loader_sha256'],
-             'The rEFInd candidate and the bundle need the same macOS build')
+        if update:
+            need(build['sha'](shim) == self.report['macos_loader_sha256'],
+                 'The new macOS loader differs from the installed rEFInd candidate; an ESP-only update is incompatible')
+        else:
+            need(build['sha'](shim) == self.report['macos_loader_sha256'],
+                 'The rEFInd candidate and the bundle need the same macOS build')
         if self.apply:
             need(not self.work.is_relative_to(REPO), 'Keep the backup outside the repository')
-            self.verify_files(['root', 'esp', 'installer'])
+            self.verify_files(['installer'] if update else ['root', 'esp', 'installer'])
+
+    def sensor_retry_command(self):
+        return super().sensor_retry_command() + [
+            '--refind-candidate', str(self.args.refind_candidate),
+            '--refind-esp-partuuid', str(self.args.refind_esp_partuuid),
+        ]
 
     def remote_digest(self, path):
         return self.channel.run('sha256sum ' + quote(path)).split()[0]
 
     @contextmanager
-    def mounted(self, partition, writable=False):
-        self.channel.run('mkdir -p ' + MOUNT)
+    def mounted(self, partition, writable=False, mount_point=MOUNT):
+        self.channel.run('mkdir -p ' + mount_point)
         if writable:
-            need(partition == device(self.table.part('esp')), 'Unexpected writable ESP')
+            need(partition in (device(self.table.part('esp')), device(self.table.part('macos_esp'))),
+                 'Unexpected writable ESP')
             disk = CFG['disk']
             self.channel.run(f'test "$(blockdev --getro {disk})" = 1')
             for part in self.table.parts:
@@ -97,14 +109,18 @@ class RefindInstaller(Installer):
                     self.channel.run(f'blockdev --setro {device(part)}')
             self.channel.run(f'blockdev --setrw {disk}')
         try:
-            self.channel.run(f'mount -t vfat -o {"rw" if writable else "ro"} {partition} {MOUNT}')
+            self.channel.run(f'mount -t vfat -o {"rw" if writable else "ro"} {partition} {mount_point}')
             try:
                 yield
             finally:
-                self.channel.run('umount ' + MOUNT)
+                self.channel.run('umount ' + mount_point)
         finally:
             if writable:
                 self.channel.run(f'blockdev --setro {disk}')
+
+    def mounted_macos_esp(self, esp, writable=False):
+        need(esp == device(self.table.part('macos_esp')), 'Expected the verified macOS ESP')
+        return self.mounted(esp, writable=writable, mount_point='/run/esp')
 
     def read_menu(self, temp, backup=None):
         with self.mounted(device(self.table.part('esp'))):
@@ -126,7 +142,7 @@ class RefindInstaller(Installer):
                 complete = complete and actual != 'absent'
         return current, complete
 
-    def check_install(self, table):
+    def check_macos_partitions(self, table):
         for name in MACOS:
             part = table.part(name)
             self.channel.run(f'test {device(part)} -ef /dev/disk/by-partlabel/{name}')
@@ -134,7 +150,25 @@ class RefindInstaller(Installer):
         capacity = overlay_capacity_mib(table.part('macos_data').size)
         need(self.manifest['data_bytes'] == capacity * 1024 ** 2,
              f'Rebuild the bundle for the live macos_data capacity ({capacity} MiB for Data)')
-        self.check_memory()
+
+    def update_boot_role(self, info):
+        need(info['boot_a']['bytes'] == self.image.stat().st_size and
+             info['boot_a']['sha256'] == self.report['boot_sha256'],
+             'The current boot_a is not the installed rEFInd candidate')
+        return None
+
+    def update(self):
+        self.check_macos_partitions(self.table)
+        super().update()
+
+    def complete_sensor_setup(self):
+        esp = device(self.table.part('macos_esp'))
+        with self.mounted_macos_esp(esp):
+            has_pack = self.channel.run(f'if [ -f /run/esp/{sensors.PACK} ]; then echo present; fi') == 'present'
+        if not has_pack:
+            pack = self.sensor_pack()
+            if pack:
+                self.install_pack(pack, esp)
 
     def flash_parts(self, images, table):
         # Leave the RAM environment with every filesystem unmounted. Check all sizes before any flash.
@@ -181,7 +215,8 @@ class RefindInstaller(Installer):
                 need(self.remote_digest(path) == digest(asset), f'rEFInd file readback differs: {name}')
 
     def refind(self):
-        self.check_install(self.table)
+        self.check_macos_partitions(self.table)
+        self.check_memory()
         need(self.boot_info()['boot_a']['bytes'] == self.image.stat().st_size, 'Candidate must fill boot_a')
         if not self.apply:
             with tempfile.TemporaryDirectory() as directory:
@@ -241,6 +276,7 @@ class RefindInstaller(Installer):
             self.verify_macos(initialized=True)
             save_json(ready, state)
         if current == original:
+            self.complete_sensor_setup()
             self.flash_parts({'boot_a': self.image}, table)
         need(self.remote_digest(PART_BOOT) == candidate, 'Written boot_a differs; use the saved backup')
         _, complete = self.read_menu(temp, config)
