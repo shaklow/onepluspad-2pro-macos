@@ -137,8 +137,11 @@ class Installer:
         need(not re.search(r'^/dev/(?:sd|disk/)', mounts, re.M), 'A storage filesystem is already mounted')
         self.raw = raw
         self.table = parse(raw)
-        self.existing = validate(self.table)
+        self.existing = self.validate_layout(self.table)
         show(self.table)
+
+    def validate_layout(self, table):
+        return validate(table)
 
     def inspect(self):
         if self.args.memory_output:
@@ -709,7 +712,8 @@ class Installer:
 
 def cli(argv=None):
     p = argparse.ArgumentParser(description='Standalone Erhai installer. Default: read-only plan.')
-    p.add_argument('action', nargs='?', choices=('inspect', 'install', 'resume', 'update', 'restore-android'), default='install')
+    p.add_argument('action', nargs='?', choices=('inspect', 'install', 'refind', 'resume', 'update', 'restore-android'),
+                   default='install')
     p.add_argument('--serial', required=True)
     p.add_argument('--bundle', type=Path, help='Local bundle produced by tools/installer-pack')
     p.add_argument('--layout', choices=('macos', 'dual'), default='macos')
@@ -717,26 +721,43 @@ def cli(argv=None):
     p.add_argument('--backup', type=Path, help='Saved backup directory for restore-android')
     p.add_argument('--android-backup', type=Path, help='Original full boot_a.img/init_boot_a.img/vendor_boot_a.img')
     p.add_argument('--installer-image', type=Path, help='RAM image, required for restore without a bundle')
+    p.add_argument('--refind-candidate', type=Path, help='refind: local output of tools/boot-build-refind.py')
+    p.add_argument('--refind-esp-partuuid', type=uuid.UUID, help='refind or inspect: existing Arch rEFInd ESP PARTUUID')
     p.add_argument('--memory-output', type=Path, help='inspect: export this tablet memory map for the build')
     p.add_argument('--port', help='Optional USB ACM path; auto-detected when exactly one exists')
     p.add_argument('--fastboot', default='fastboot', help='Fastboot executable')
     p.add_argument('--erase-android', action='store_true', help='Execute the printed transaction (install/restore destroy data)')
-    p.add_argument('--execute', action='store_true', help='update: write the printed boot_a and ESP changes')
+    p.add_argument('--execute', action='store_true', help='refind or update: write the printed changes')
     args = p.parse_args(argv)
-    if args.action in ('install', 'resume', 'update') and not args.bundle:
+    if args.refind_esp_partuuid is not None and args.action not in ('refind', 'inspect'):
+        p.error('--refind-esp-partuuid applies to refind or inspect')
+    if args.refind_candidate and args.action != 'refind':
+        p.error('--refind-candidate applies to refind')
+    if args.action == 'refind':
+        if not (args.refind_candidate and args.refind_esp_partuuid):
+            p.error('refind needs --refind-candidate and --refind-esp-partuuid')
+        if args.erase_android or args.installer_image:
+            p.error('refind uses the bundle RAM image and accepts --execute for writing')
+    if args.action in ('install', 'refind', 'resume', 'update') and not args.bundle:
         p.error('--bundle is required')
     if args.action == 'inspect' and not (args.bundle or args.installer_image):
         p.error('inspect needs --installer-image or --bundle')
     if args.action == 'inspect' and (args.erase_android or args.execute):
         p.error('inspect is always read-only; omit --erase-android and --execute')
-    if args.execute and args.action != 'update':
-        p.error('--execute applies to update; install, resume and restore-android need --erase-android')
+    if args.execute and args.action not in ('refind', 'update'):
+        p.error('--execute applies to refind and update; install, resume and restore-android need --erase-android')
     if args.action == 'restore-android' and (not args.backup or not (args.bundle or args.installer_image)):
         p.error('restore-android needs --backup and --bundle or --installer-image')
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.serial):
         p.error('Invalid serial')
     os.umask(0o077)
-    app = Installer(args)
+    if args.refind_esp_partuuid is not None:
+        from refind import RefindInstaller
+        app = RefindInstaller(args)
+    else:
+        app = Installer(args)
+    if args.action == 'refind':
+        app.prepare()
     if app.apply and app.manifest and args.action in ('install', 'resume', 'update'):
         # Hash the bundle (the root image alone is tens of GB) before the RAM installer's session timer starts.
         app.verify_files([role for role in ('root', 'esp', 'payload', 'version', 'boot_macos', 'boot_dual')

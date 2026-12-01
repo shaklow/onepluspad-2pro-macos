@@ -954,7 +954,8 @@ def data_capacity(layout):
     return lambda root: capacity(layout, root.stat().st_size)
 
 
-def bundle(output, inputs, layout, memory_map, serial=None, recipe=None, esp_files=None, dry_run=False, development=False):
+def bundle(output, inputs, layout, memory_map, serial=None, recipe=None, esp_files=None, dry_run=False, development=False,
+           macos_data_bytes=None, refind_esp_partuuid=None):
     """Build everything tools/install takes for one layout. The desktop step reuses the products the
     output directory already holds; the steps after it take minutes and are always redone."""
     work = output / 'bundle-work'
@@ -964,6 +965,16 @@ def bundle(output, inputs, layout, memory_map, serial=None, recipe=None, esp_fil
     volumes = output / 'desktop/volumes'
     final = output / f'bundle-{layout}'
     python = sys.executable
+    if layout == 'refind':
+        capacity = runpy.run_path(str(REPO / 'tools/installer/layout.py'))['overlay_capacity_mib']
+        size = capacity(macos_data_bytes)
+        if size <= 0:
+            raise ValueError('macos_data has no room for the Data seed')
+        desktop_size = ['--data-size-mib', size]
+        pack_size = ['--macos-data-bytes', macos_data_bytes]
+    else:
+        desktop_size = ['--layout', layout]
+        pack_size = []
 
     def step(title, *command):
         print(f'==> {title}', flush=True)
@@ -1003,13 +1014,15 @@ def bundle(output, inputs, layout, memory_map, serial=None, recipe=None, esp_fil
     if not memory_map.is_file():
         step('Memory map, read from the tablet in bootloader fastboot (read-only RAM session)',
              python, REPO / 'tools/install', 'inspect', '--serial', serial or 'SERIAL',
-             '--installer-image', installer / 'installer.img', '--memory-output', memory_map)
+             '--installer-image', installer / 'installer.img', '--memory-output', memory_map,
+             *(['--refind-esp-partuuid', refind_esp_partuuid] if refind_esp_partuuid else []))
     step(f'Desktop with Data sized for the {layout} layout; up-to-date products are reused',
          python, __file__, 'desktop', '--inputs', inputs, '--output', output, '--esp', '--persistent-data',
-         '--reset-after', 0, '--layout', layout, '--memory-map', memory_map, *(['--recipe', recipe] if recipe else []),
+         '--reset-after', 0, *desktop_size, '--memory-map', memory_map, *(['--recipe', recipe] if recipe else []),
          *(['--development'] if development else []))
     root = volumes / 'root.img'
-    size = data_capacity(layout)(root) if root.is_file() else 'MIB'
+    if layout != 'refind':
+        size = data_capacity(layout)(root) if root.is_file() else 'MIB'
     if dry_run and root.is_file():
         data = volumes / 'data.img'
         seed = data.stat().st_size >> 20 if data.is_file() else None
@@ -1027,7 +1040,7 @@ def bundle(output, inputs, layout, memory_map, serial=None, recipe=None, esp_fil
     step('Install bundle', python, REPO / 'tools/installer-pack', '--inputs', inputs,
          '--installer-image', installer / 'installer.img', '--root', root, '--payload', output / 'BOOT.BIN',
          '--boot-macos', work / 'direct/boot.img', *selector, '--layout', layout, '--data-size-mib', size,
-         '--memory-map', memory_map,
+         '--memory-map', memory_map, *pack_size,
          '--version', (REPO / 'VERSION').read_text().strip(), *(['--esp-files', esp_files] if esp_files else []),
          '--output', work / 'bundle')
     if not dry_run:
@@ -1035,9 +1048,12 @@ def bundle(output, inputs, layout, memory_map, serial=None, recipe=None, esp_fil
         (work / 'bundle').rename(final)
         shutil.rmtree(work)
     print(f'Bundle: {final}')
-    print('Preview the installation (read-only), then add --erase-android to install:')
-    print('  ' + shlex.join(['python3', 'tools/install', '--serial', serial or 'SERIAL', '--bundle', str(final),
-                             '--layout', layout, '--work', '/path/to/private-install']))
+    if layout == 'refind':
+        print('Build the boot candidate and preview tools/install refind as described in boot/refind/README.md.')
+    else:
+        print('Preview the installation (read-only), then add --erase-android to install:')
+        print('  ' + shlex.join(['python3', 'tools/install', '--serial', serial or 'SERIAL', '--bundle', str(final),
+                                 '--layout', layout, '--work', '/path/to/private-install']))
 
 
 def main():
@@ -1056,8 +1072,10 @@ def main():
     parser.add_argument('--trust-cache', type=Path, help='matching desktop trust cache for boot')
     parser.add_argument('--recipe', type=Path, help='private account/overlay TOML for volumes')
     parser.add_argument('--data-size-mib', type=int, help='APFS Data capacity in MiB (default: 51200)')
-    parser.add_argument('--layout', choices=('dual', 'macos'),
+    parser.add_argument('--layout', choices=('dual', 'macos', 'refind'),
                         help='size Data to fill the macOS share of this install layout (desktop, volumes); bundle for it')
+    parser.add_argument('--macos-data-bytes', type=int, help='refind bundle: byte length of existing macos_data')
+    parser.add_argument('--refind-esp-partuuid', help='refind bundle: existing ESP PARTUUID for live memory capture')
     parser.add_argument('--memory-map', type=Path, help='target ABL/DDR map from tools/erhai-memory.py')
     parser.add_argument('--serial', help='bundle: read a missing memory map from this tablet in bootloader fastboot')
     parser.add_argument('--esp-files', type=Path, help='bundle: extra ESP file tree (video firmware, sensor pack)')
@@ -1086,7 +1104,12 @@ def main():
     if args.layout and args.target not in ('desktop', 'volumes', 'bundle'):
         parser.error('--layout requires desktop, volumes or bundle')
     if args.target == 'bundle' and not args.layout:
-        parser.error('bundle requires --layout dual or --layout macos')
+        parser.error('bundle requires --layout dual, macos or refind')
+    if args.layout == 'refind':
+        if args.target != 'bundle' or not args.macos_data_bytes:
+            parser.error('--layout refind requires bundle and --macos-data-bytes')
+    elif args.macos_data_bytes is not None or args.refind_esp_partuuid:
+        parser.error('--macos-data-bytes and --refind-esp-partuuid require --layout refind')
     if args.layout and args.data_size_mib:
         parser.error('--layout sizes Data from the root image; omit --data-size-mib')
     if args.target != 'bundle' and (args.serial or args.esp_files or args.dry_run):
@@ -1097,11 +1120,14 @@ def main():
         parser.error('Build outside the source repository to keep Apple and stock files local')
     inputs = args.inputs.resolve()
     memory_map = args.memory_map or inputs / 'erhai-memory.json'
+    if args.layout == 'refind' and not memory_map.is_file() and not args.refind_esp_partuuid:
+        parser.error('Collect the memory map in Arch or pass --serial and --refind-esp-partuuid')
     if args.target in ('desktop','boot','firmware') and not memory_map.is_file():
         parser.error('Collect /sys/firmware/fdt on the target and run tools/erhai-memory.py --fdt TARGET.dtb --output ' + str(memory_map))
     if args.target == 'bundle':
         bundle(output, inputs, args.layout, memory_map.resolve(), args.serial, args.recipe and args.recipe.resolve(),
-               args.esp_files and args.esp_files.resolve(), args.dry_run, args.development)
+               args.esp_files and args.esp_files.resolve(), args.dry_run, args.development,
+               args.macos_data_bytes, args.refind_esp_partuuid)
         return
     kernel = output / 'builder/out/k27/kernel.macho'
     if args.target == 'kernel-update':

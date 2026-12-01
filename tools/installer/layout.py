@@ -89,22 +89,30 @@ def parse(text):
     return Table(sectors, last, guid, parts)
 
 
-def validate(table):
+def validate_disk(table):
     need(table.sectors == CFG['disk_sectors'] and table.last == CFG['last_usable_lba'],
          'Only the documented 512 GB disk geometry is supported')
-    need([p.number for p in table.parts] == list(range(1, len(table.parts) + 1)), 'Unexpected partition numbering')
+    need(len(table.parts) >= len(CFG['protected']), 'Missing protected partitions')
+    need(len({p.number for p in table.parts}) == len(table.parts), 'Duplicate partition numbers')
     need(len({p.name for p in table.parts}) == len(table.parts), 'Duplicate partition names')
     for part, fixed in zip(table.parts, CFG['protected']):
         need((part.number, part.first, part.last, part.name, part.kind) ==
              (fixed['number'], fixed['first'], fixed['last'], fixed['name'], fixed['type']),
              f'Protected partition {part.number} differs from the supported layout')
+    end = 0
+    for part in sorted(table.parts, key=lambda p: p.first):
+        need(end < part.first <= part.last <= table.last, 'Overlapping or invalid partition extents')
+        end = part.last
+
+
+def validate(table):
+    validate_disk(table)
+    need([p.number for p in table.parts] == list(range(1, len(table.parts) + 1)), 'Unexpected partition numbering')
     need(len(table.parts) >= 15, 'Missing userdata')
     data = table.part('userdata')
     need(data.number == 15 and data.first == CFG['userdata_first_lba'] and data.kind == ANDROID,
          'userdata identity or start differs')
-    for a, b in zip(table.parts, table.parts[1:]):
-        need(a.first <= a.last < b.first, 'Overlapping or out-of-order partitions')
-    need(table.parts[-1].last <= table.last, 'Partition exceeds the disk')
+    need(table.parts == sorted(table.parts, key=lambda p: p.first), 'Out-of-order partitions')
     tail = table.parts[15:]
     names = [p.name for p in tail]
     if not tail:
@@ -191,7 +199,13 @@ def data_capacity_mib(layout, root_bytes):
     parts.append(Partition(15, CFG['userdata_first_lba'], CFG['last_usable_lba'],
                            'userdata', ANDROID, ''))
     table = Table(CFG['disk_sectors'], CFG['last_usable_lba'], '', parts)
-    capacity = plan(table, layout, root_bytes, 0).part('macos_data').size // SECTOR
+    return overlay_capacity_mib(plan(table, layout, root_bytes, 0).part('macos_data').size)
+
+
+def overlay_capacity_mib(partition_bytes):
+    """Largest whole-MiB logical Data volume in an existing partition."""
+    need(partition_bytes > 0 and partition_bytes % SECTOR == 0, 'Invalid macos_data partition size')
+    capacity = partition_bytes // SECTOR
     low, high = 0, capacity
     while low < high:
         n = (low + high + 1) // 2

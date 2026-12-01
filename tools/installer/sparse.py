@@ -54,12 +54,7 @@ def encode(source, destination, first_lba=None):
     return content_hash.hexdigest()
 
 
-def empty_overlay(path, partition_bytes, data_bytes):
-    # A blank store for the driver to expand the packed seed into. The driver puts its window (header block, presence
-    # bitmap, one block per Data page) at the end of the partition, so the header block to clear is partition blocks
-    # minus window blocks, not block 0; a reinstall over the same layout otherwise found the previous store intact.
-    # The image spans the whole partition (zero blocks where the header can be, DONT_CARE between): given a shorter
-    # image, this bootloader writes zeros over the rest of the partition, five minutes and 185 GB of writes.
+def overlay_header_block(partition_bytes, data_bytes):
     blocks = partition_bytes // BLOCK
     if blocks < 1 or partition_bytes % BLOCK:
         raise ValueError('Data partition is not a whole number of blocks')
@@ -67,7 +62,17 @@ def empty_overlay(path, partition_bytes, data_bytes):
     window = 1 + -(-pages // 32768) + pages
     if window > blocks:
         raise ValueError('Data does not fit its partition')
-    header = blocks - window
+    return blocks - window
+
+
+def empty_overlay(path, partition_bytes, data_bytes):
+    # A blank store for the driver to expand the packed seed into. The driver puts its window (header block, presence
+    # bitmap, one block per Data page) at the end of the partition, so the header block to clear is partition blocks
+    # minus window blocks, not block 0; a reinstall over the same layout otherwise found the previous store intact.
+    # The image spans the whole partition (zero blocks where the header can be, DONT_CARE between): given a shorter
+    # image, this bootloader writes zeros over the rest of the partition, five minutes and 185 GB of writes.
+    blocks = partition_bytes // BLOCK
+    header = overlay_header_block(partition_bytes, data_bytes)
     chunks = [(0xCAC2, 1)] + ([(0xCAC3, header - 1)] if header > 1 else []) + ([(0xCAC2, 1)] if header else [])
     if header + 1 < blocks:
         chunks.append((0xCAC3, blocks - header - 1))

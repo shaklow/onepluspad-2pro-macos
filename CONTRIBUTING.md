@@ -17,7 +17,7 @@
 
 1. **一个 PR 一件事**，基于最新的 `main`。每个提交是一个逻辑改动，提交说明用英文，写清原因。
 2. **硬件参数要有出处。** 写明取自原厂固件、哪个 Linux 驱动的哪个提交，或数据手册。参数要对这块板子的每种内存规格都成立。照 Linux 驱动写的驱动，在文件头注明对照的驱动和提交。
-3. **存储安全。** 能写内部存储的代码只接受 macOS 自己的分区：类型 GUID 是 Apple APFS，并且名字是 `macos_root` 或 `macos_data`。运行时其余一律拒绝。主机安装工具可按 EFI 类型 GUID 与名字确认后铺设专用 `macos_esp`；启动分区由明确的共存安装流程处理。默认驱动不启用写入。 主机独立安装器在用户明确传入 `--erase-android`、完成主机备份后，可按已知布局调整 GPT 的 userdata 及其后的 Linux/macOS 分区，擦除 userdata/metadata 并写 boot_a；仅恢复原厂三件套时可写 init_boot_a 与 vendor_boot_a。其余分区仍只读。
+3. **存储安全。** 能写内部存储的代码只接受 macOS 自己的分区：类型 GUID 是 Apple APFS，并且名字是 `macos_root` 或 `macos_data`。运行时其余一律拒绝。主机安装工具可按 EFI 类型 GUID 与名字确认后铺设专用 `macos_esp`；启动分区由明确的共存安装流程处理。默认驱动不启用写入。 主机独立安装器在用户明确传入 `--erase-android`、完成主机备份后，可按已知布局调整 GPT 的 userdata 及其后的 Linux/macOS 分区，擦除 userdata/metadata 并写 boot_a。rEFInd 流程在传入 `--execute` 并完成主机备份后，可初始化三块专用 macOS 分区、写入 boot_a，并在验证过的 Arch ESP 中添加 macOS 菜单文件。仅恢复原厂三件套时可写 init_boot_a 与 vendor_boot_a。其余分区仍只读。
 4. **说法要能核对。** 功能和修复的说法与最终 diff 一致；测试写明构建、场景和结果（只构建过、在真机上临时启动跑过、已安装日常使用）。没亲眼看到跑过的测试不要报告。
 5. **导入的代码**保留作者、日期、说明和许可证；加一行 `Origin:` 写来源仓库和提交，记进 `NOTICE` 和 `pins/`，本地改动另起提交。
 6. **每个文件带 SPDX 标识**（写在文件里，或旁边的 `.license` 文件里）。

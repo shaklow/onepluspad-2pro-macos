@@ -9,10 +9,20 @@ This experimental entry targets the [Arch Erhai `arch-erhai` branch](https://git
 
 - A full backup of the **current Mu-patched** `boot_a.img` from the same tablet and Android build, plus the stock boot triplet for recovery. Keep the standalone `Mu-erhai.img` as a reference, since it has no Android branch.
 - `EFI/android/AndroidBootPkg.efi` from the current rEFInd ESP. The builder verifies the Omarchy 4.5.0 EFI, Mu firmware, and Android dispatcher against their locked SHA-256 values. See the [input lock](../../pins/boot-select.lock.toml).
-- `boot-esp-persistent.img`, `BOOT.BIN`, and the matching system volume from the same local [desktop build](../../docs/BUILD.en.md). macOS uses dedicated `macos_esp`, `macos_root`, and `macos_data` partitions. The payload belongs at `EFI/DARWIN/BOOT.BIN` on `macos_esp`. Preserve the existing rEFInd ESP and Arch partitions.
+- Three dedicated partitions already reserved on the primary disk. `macos_esp` must have the EFI GPT type and be 1 GiB. `macos_root` and `macos_data` must have the Apple APFS GPT type. `macos_root` must fit the generated system image.
 - Python 3.11+, Clang, LLD, and `llvm-objcopy` on the build host. Install Python `lz4` if the Android kernel uses LZ4 compression. The builder uses the pinned `avbtool`.
 
-## Build a candidate
+## Build the bundle and candidate
+
+From Arch, run `lsblk -b -o NAME,PATH,SIZE,PARTLABEL,PARTTYPE,PARTUUID` and record the PARTUUID of `esp` and the byte length of `macos_data`. Prepare your local inputs using the [build guide](../../docs/BUILD.en.md). Put the tablet in bootloader fastboot and build the bundle.
+
+```sh
+tools/build bundle --inputs /path/to/inputs --output /path/to/build \
+  --layout refind --macos-data-bytes MACOS_DATA_BYTES \
+  --serial DEVICE_SERIAL --refind-esp-partuuid ESP_PARTUUID
+```
+
+The builder sizes the Data seed for the existing `macos_data` partition. If it needs to capture the memory map, it temporarily boots the read-only RAM environment. It produces `bundle-refind/` and `boot-esp-persistent.img`. Build the candidate from that same boot image.
 
 ```sh
 python3 tools/boot-build-refind.py --inputs /path/to/inputs \
@@ -24,10 +34,23 @@ python3 tools/boot-build-refind.py --inputs /path/to/inputs \
 
 The tool reads local images and writes a new directory. `boot-refind.img` is a candidate replacement for the existing Android v4 image, sealed with AVB `NONE` for an unlocked device. `refind-boot.json` records input and output digests. The `esp/` tree contains the request application and menu file. Keep the build products private.
 
-## Verify on the tablet
+## Preview and install
 
-1. Save the current `boot_a`, stock triplet, GPT, and rEFInd configuration. Check the three dedicated macOS partitions and payload against the tablet's partition table. The upstream `--layout dual` installer repartitions for Ubuntu and erases the existing data.
-2. Verify the candidate's normal Mu/rEFInd route and the standalone macOS ESP boot image separately. A temporary `fastboot boot` lasts for one boot. The installed `boot_a` handles the next reboot.
-3. After checking recovery and deploying the candidate `boot_a`, merge the staged `esp/` files into the rEFInd ESP and append `include refind-erhai-macos.conf` to its `EFI/BOOT/refind.conf`. Verify Android, Arch, and `macOS (Erhai)`, then check that a normal restart from macOS returns to rEFInd. To roll back, restore the saved Mu-patched `boot_a` for that device and slot and the saved `refind.conf`.
+Set up USB access using the [installation requirements](../../docs/INSTALL.en.md#preparation). You can temporarily boot the candidate to check Mu/rEFInd. After a temporary `fastboot boot`, the installed `boot_a` handles the next reboot.
 
-Validation currently covers local image assembly and the dispatcher. UEFI reboot retention, the macOS hardware handoff, and the three boot entries still require a physical tablet test.
+```sh
+python3 tools/install refind --serial DEVICE_SERIAL \
+  --bundle /path/to/build/bundle-refind \
+  --refind-candidate /path/to/private-refind-candidate \
+  --refind-esp-partuuid ESP_PARTUUID --work /path/to/private-install
+```
+
+The command defaults to a read-only preview. Check it and add `--execute`. The installer backs up the GPT, original Mu-patched `boot_a`, and `refind.conf`, then initializes and checks the three macOS partitions. It adds the menu files and one `include` on the selected ESP after verifying the flashed `boot_a`. It returns to fastboot when done.
+
+**The first execution clears data on the three dedicated macOS partitions.** The existing GPT, Android user data, and Arch system and data partitions are preserved. If the partitions do not exist yet, reserve them based on the actual disk layout. Upstream `--layout dual` repartitions for Ubuntu and erases existing data.
+
+## Interruption and rollback
+
+After an interruption, rerun with the same bundle, candidate, and `--work`. Volumes that passed verification are skipped. The installer stops if the `boot_a` digest matches neither the original nor the candidate. From bootloader fastboot, you can flash back `--work/backup/boot_a.img`. From Arch, restore `--work/backup/refind.conf` to the rEFInd ESP and remove the added `EFI/BOOT/refind-erhai-macos.conf` and `EFI/tools/RequestMacOS.efi`. Keep the backups for recovery.
+
+After rebooting, verify Android, Arch, and `macOS (Erhai)`, then check that a normal macOS restart returns to rEFInd. Testing covers local images and simulated transport. Physical OPD2413 validation is pending.

@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'tools/installer'))
 from main import digest, memory_identity
 from sparse import encode, logical_size, MAGIC
-from layout import GIB, SECTOR, need, data_capacity_mib
+from layout import GIB, SECTOR, need, data_capacity_mib, overlay_capacity_mib
 sys.path.insert(0, str(REPO / 'image'))
 from packed_ramdisk import split
 from root_inputs import STAMP, recorded
@@ -84,18 +84,26 @@ def main():
     p.add_argument('--memory-map', type=Path, help='The memory map BOOT.BIN and the boot images were built with')
     p.add_argument('--version')
     p.add_argument('--output', type=Path)
-    p.add_argument('--layout', choices=('dual', 'macos'), required=True,
+    p.add_argument('--layout', choices=('dual', 'macos', 'refind'), required=True,
                    help='Target layout; build a separate full-capacity payload for each layout')
+    p.add_argument('--macos-data-bytes', type=int, help='refind: byte length of the existing macos_data partition')
     p.add_argument('--print-data-size-mib', action='store_true',
                    help='Print the build capacity from --root and --layout, without packaging')
     args = p.parse_args()
-    if not args.root:
-        p.error('--root is required')
-    capacity = data_capacity_mib(args.layout, args.root.stat().st_size)
+    if (args.layout == 'refind') != (args.macos_data_bytes is not None):
+        p.error('--macos-data-bytes is required for --layout refind and applies only to that layout')
+    if args.layout == 'refind':
+        if args.boot_dual:
+            p.error('--boot-dual applies only to the dual layout')
+        capacity = overlay_capacity_mib(args.macos_data_bytes)
+    else:
+        if not args.root:
+            p.error('--root is required')
+        capacity = data_capacity_mib(args.layout, args.root.stat().st_size)
     if args.print_data_size_mib:
         print(capacity)
         return
-    for key in ('inputs', 'installer_image', 'payload', 'boot_macos', 'data_size_mib', 'memory_map', 'version', 'output'):
+    for key in ('inputs', 'installer_image', 'root', 'payload', 'boot_macos', 'data_size_mib', 'memory_map', 'version', 'output'):
         if getattr(args, key) is None:
             p.error('--' + key.replace('_', '-') + ' is required for packaging')
     if args.layout == 'dual' and args.boot_dual is None:
@@ -122,6 +130,8 @@ def main():
         native_args = ['--root-code-sha256', root_code(args.root.resolve()),
                        '--native', '--inputs', '/input', '--output', '/output', '--version', args.version,
                        '--data-size-mib', str(args.data_size_mib), '--layout', args.layout]
+        if args.layout == 'refind':
+            native_args += ['--macos-data-bytes', str(args.macos_data_bytes)]
         with tempfile.TemporaryDirectory(dir=out.parent) as staged:
             if args.boot_dual:
                 pin = build['PIN']['linux_boot']
@@ -174,6 +184,9 @@ def main():
     if args.esp_files:
         for entry in sorted(args.esp_files.iterdir()):
             subprocess.run(['mcopy', '-i', image, '-s', '-o', entry, '::/'], check=True)
+    if args.layout == 'refind':
+        fallback = subprocess.run(['mdir', '-i', image, '::/EFI/BOOT/BOOTAA64.EFI'], capture_output=True)
+        need(fallback.returncode != 0, 'Keep the default EFI launcher on the Arch ESP')
     for name in ('BOOT.BIN', 'VERSION'):
         subprocess.run(['mcopy', '-i', image, '-o', out / name, '::/EFI/DARWIN/' + name], check=True)
     add('esp', image, 'esp.fat')
