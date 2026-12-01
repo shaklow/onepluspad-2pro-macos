@@ -13,7 +13,7 @@ The OnePlus Pad 2 Pro runs macOS directly, with touch, a pressure-sensitive styl
 
 </div>
 
-> **Preview release**: some features are still in development. Installing erases all data on the tablet; back it up first and read the [disclaimer](#disclaimer) at the end.
+> **Preview release.** Some features are still in development. The standard installation repartitions the tablet and erases user data. Back up your files first. Tablets already running Arch Erhai have a separate rEFInd installation procedure. [Installation options](#install) · [Disclaimer](#disclaimer)
 
 Currently supports the OnePlus Pad 2 Pro (sold internationally as the OnePlus Pad 3), 512 GB model only.
 
@@ -66,6 +66,10 @@ Demos and development updates are published on Xiaohongshu (RED) as [yzddmr6](ht
 
 ## Install
 
+If the tablet already uses Arch Erhai with Mu-Silicium and rEFInd, verify the dedicated partitions and boot backup. Build the bundle with `tools/build bundle --layout refind` and install with `tools/install refind`. [Arch Erhai installation, updates and rollback](boot/refind/README.en.md)
+
+### Standard installation
+
 **Requirements**
 
 - A OnePlus Pad 2 Pro (OPD2413), 512 GB, with an unlocked bootloader
@@ -93,8 +97,6 @@ Put the tablet in fastboot mode and connect it to the host with the cable. `DEVI
 3. **First boot**: a macOS-only installation boots straight to the desktop; a dual boot starts Ubuntu by default. The default account is `erhai` with password `yzddmr6`; change it after the first login by running `passwd` in Terminal.
 
 Dual-boot installation, upgrades and restoring Android are covered in [Install, upgrade and recovery](docs/INSTALL.en.md).
-
-For Arch Erhai with Mu-Silicium and rEFInd, see [experimental multiboot installation](boot/refind/README.en.md).
 
 ## FAQ
 

@@ -13,7 +13,7 @@
 
 </div>
 
-> **预览版**：部分功能仍在开发中。安装会清除平板上的全部数据，请提前备份，并阅读文末的[免责声明](#免责声明)。
+> **预览版**。部分功能仍在开发中。标准安装会重新分区并清空用户数据，请提前备份。已有 Arch Erhai 的设备使用独立的 rEFInd 安装流程。 [安装方式](#安装) · [免责声明](#免责声明)
 
 目前仅支持一加平板 2 Pro（海外版 OnePlus Pad 3）512 GB 版本。
 
@@ -66,6 +66,10 @@
 
 ## 安装
 
+如果平板已经使用 Arch Erhai 的 Mu-Silicium 和 rEFInd，先核对专用分区和启动备份。用 `tools/build bundle --layout refind` 构建安装包，再用 `tools/install refind` 安装。 [Arch Erhai 安装、更新和回退](boot/refind/README.md)
+
+### 标准安装
+
 **准备**
 
 - 一加平板 2 Pro（OPD2413）512 GB 版本，已解锁 Bootloader
@@ -93,8 +97,6 @@
 3. **首次启动**：仅安装 macOS 时直接进入桌面，双系统默认进入 Ubuntu。默认账户 `erhai`，密码 `yzddmr6`，请在首次登录后于“终端”中运行 `passwd` 修改。
 
 双系统安装、升级与恢复 Android，见[安装、升级与恢复](docs/INSTALL.md)。
-
-使用 Arch Erhai 的 Mu-Silicium / rEFInd 时，见[实验性多系统安装](boot/refind/README.md)。
 
 ## 常见问题
 

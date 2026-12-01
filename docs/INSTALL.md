@@ -5,8 +5,10 @@
 
 本页讲第一次安装、换新版本，以及出了问题怎么回来。其他问题见 [FAQ](FAQ.md)。
 
+已经通过 Mu-Silicium 和 rEFInd 启动 Arch Erhai 的设备，用 `tools/build bundle --layout refind` 构建安装包，再用 `tools/install refind` 安装。这套流程使用预留分区，并提供保留数据更新和回退步骤。 [Arch Erhai 安装指南](../boot/refind/README.md)
+
 > [!CAUTION]
-> 安装会清空平板上的全部数据：Android、Linux、macOS 的用户数据都会丢失。安装器只备份分区表和启动分区，不备份你的文件。请先自己备份。
+> 下方的标准首次安装流程（`--layout macos` 和 `--layout dual`）会重新分区并清空 Android、Linux、macOS 的用户数据。请在电脑上另存个人文件。安装器备份的是分区表和启动分区。
 
 ## 准备
 
@@ -119,6 +121,8 @@ python3 tools/install --serial DEVICE_SERIAL --bundle /path/to/build/bundle-maco
 
 ## 升级
 
+Arch Erhai 的更新命令还需要已安装的 rEFInd 候选目录和 Arch ESP 的 PARTUUID。 [rEFInd 保留数据更新与回退](../boot/refind/README.md#保留数据更新和回退)
+
 已装好的系统换成新版本，用 `tools/install update`。**它只换启动载荷：不擦 Android，不写系统卷和 Data，不改分区表**，你的文件和设置都留着。
 
 | 内容 | 升级时 |
@@ -150,6 +154,8 @@ python3 tools/install update --serial DEVICE_SERIAL --bundle /path/to/new-bundle
 **回退**：保留旧的安装包和 `--work/update-backup/` 里的备份。新版本有问题时，用旧安装包再运行一次 `update`，换回旧的 `BOOT.BIN`。
 
 ## 恢复
+
+Arch Erhai 的首装恢复使用 `--work/backup/` 里的原 Mu 补丁版 `boot_a.img` 和 `refind.conf`。 [rEFInd 中断和回退](../boot/refind/README.md#中断和回退)
 
 几乎所有恢复都要用安装时存在电脑上的备份。先看平板停在哪，再按对应的一节做。
 

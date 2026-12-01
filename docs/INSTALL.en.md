@@ -5,8 +5,10 @@
 
 This page covers the first installation, moving to a new version, and getting back when something goes wrong. Other questions are in the [FAQ](FAQ.en.md).
 
+If this tablet already boots Arch Erhai through Mu-Silicium and rEFInd, build with `tools/build bundle --layout refind` and install with `tools/install refind`. This workflow uses preallocated partitions and supports data-preserving updates and rollback. [Arch Erhai installation guide](../boot/refind/README.en.md)
+
 > [!CAUTION]
-> Installation erases all data on the tablet: Android, Linux and macOS user data are all lost. The installer backs up only the partition table and boot partitions, not your files. Back up yourself first.
+> The standard first-install procedures below (`--layout macos` and `--layout dual`) repartition the tablet and erase Android, Linux and macOS user data. Save a separate copy of your files on the computer. The installer's backup holds the partition table and boot partitions.
 
 ## Preparation
 
@@ -119,6 +121,8 @@ After the backup, the installer writes the RAM installer to `boot_a` and reads i
 
 ## Upgrade
 
+The Arch Erhai update command also needs the installed rEFInd candidate directory and the Arch ESP PARTUUID. [rEFInd data-preserving updates and rollback](../boot/refind/README.en.md#update-and-roll-back-while-keeping-data)
+
 To move an installed system to a new version, use `tools/install update`. **It replaces only the boot payload: it does not erase Android, write the system volume or Data, or change the partition table**, so your files and settings stay.
 
 | Content | During an upgrade |
@@ -150,6 +154,8 @@ Both commands first show the installed and the new version, including the projec
 **Rolling back**: keep the old bundle and the backups in `--work/update-backup/`. If the new version has problems, run `update` again with the old bundle to put the old `BOOT.BIN` back.
 
 ## Recovery
+
+To recover from an Arch Erhai first installation, use the original Mu-patched `boot_a.img` and `refind.conf` under `--work/backup/`. [rEFInd interruption and rollback](../boot/refind/README.en.md#interruption-and-rollback)
 
 Almost every recovery uses the backups saved on the computer during installation. First see where the tablet has stopped, then follow the matching section.
 
