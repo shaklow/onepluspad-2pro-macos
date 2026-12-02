@@ -107,7 +107,6 @@ def drivers(output, inputs):
     kernel_lock = tomllib.loads((REPO / 'pins/kernel.lock.toml').read_text())
     native = next(o for o in kernel_lock['origin'] if o['name'] == 'native')
     checkout('native', native, inputs, directory / 'native')
-    checkout('IONetworkingFamily', PIN['network_headers'], inputs, directory / 'network')
     sources = json.loads((output / 'builder/configs/sources.lock.json').read_text())
     checkout('lzfse', sources['sources']['lzfse'], inputs, directory / 'lzfse')
     apple = tomllib.loads((REPO / 'pins/apple.lock.toml').read_text())
@@ -161,8 +160,7 @@ def usb_version():
         if path.suffix in ('.patch', '.json', '.py'):
             state.update(path.name.encode() + path.read_bytes())
     state.update(audio_tools()['compiler_inputs']())
-    for relative in ('drivers/soc/usb/patches/erhai-usb.patch', 'drivers/soc/usb/patches/usb-output-queue.patch',
-                     'pins/usb-network.lock.toml'):
+    for relative in ('drivers/soc/usb/patches/erhai-usb.patch', 'drivers/soc/usb/patches/usb-output-queue.patch'):
         state.update((REPO / relative).read_bytes())
     return state.hexdigest()
 
@@ -201,7 +199,7 @@ def backlight_version():
     adapter = REPO / 'drivers/soc/display/dpu'
     files += [adapter / n for n in ('board-header.py', 'PianoDpu.json', 'erhai-dpu.patch')]
     files += [REPO / 'pins/camera.lock.toml', REPO / 'userland/gop-shot/GopShot.h', REPO / 'boards/erhai/gop.toml', REPO / 'pins/kernel.lock.toml']
-    for path in [REPO / 'pins/backlight.lock.toml', REPO / 'drivers/soc/display/gop-brightness.patch',
+    for path in [REPO / 'drivers/soc/display/gop-brightness.patch',
                  REPO / 'drivers/soc/display/display-smoothness.patch',
                  REPO / 'tools/build-support/drivers.py', *files]:
         state.update(path.relative_to(REPO).as_posix().encode() + b'\0' + path.read_bytes() + b'\0')
@@ -567,7 +565,7 @@ def update_kernel(output, inputs):
         reference = output / 'builder/out/x12377/xnu-m'
     with tempfile.TemporaryDirectory(dir=output) as staging:
         donor = Path(staging) / 'xnu'
-        run(sys.executable, REPO / 'tools/xnu-tree', 'sync', donor, '--cache', output / 'kernel-patches', '--reference', reference)
+        run(sys.executable, REPO / 'tools/xnu-tree', 'sync', donor, '--reference', reference)
         run(*git, 'fetch', '-q', donor, 'HEAD')
         changed = subprocess.check_output([*git, 'diff', '--name-only', 'HEAD', 'FETCH_HEAD'], text=True).splitlines()
         if any(Path(f).suffix.lower() not in ('.c', '.cc', '.cpp', '.s')
@@ -588,13 +586,10 @@ def update_kernel(output, inputs):
 
 
 def container_image(inputs, directory):
-    pin = PIN['container']
-    tag = pin['image']
+    tag = PIN['container']['image']
     if subprocess.run(['docker', 'image', 'inspect', tag], stdout=subprocess.DEVNULL,
                       stderr=subprocess.DEVNULL).returncode:
-        recipe = directory / 'Dockerfile'
-        stage_file(pin, inputs, recipe)
-        with recipe.open('rb') as stream:
+        with (REPO / 'tools/build-support/Dockerfile').open('rb') as stream:
             run('docker', 'build', '--platform', 'linux/amd64', '-t', tag, '-', stdin=stream)
     return tag
 
@@ -602,18 +597,18 @@ def container_image(inputs, directory):
 def firmware_version(esp, board_config, memory_map):
     board = tomllib.loads(board_config.read_text())
     size = digest(memory_map)
-    version = hashlib.sha256(json.dumps([size, esp, PIN['container'], PIN['darwinboot']],
-                                        sort_keys=True).encode())
+    version = hashlib.sha256(json.dumps([size, esp, PIN['container']], sort_keys=True).encode())
     files = ['pins/firmware.lock.toml', 'boards/erhai/erhai.dts', 'tools/fw-prepare-diagnostic.py',
              'tools/fw-stage-profile.py', 'tools/boot-stage-darwin.py', 'tools/fw-compile-diagnostic.sh',
-             'firmware/erhai/DiagnosticMemory.c.inc', 'firmware/diagnostic/Checkpoint.h',
+             'firmware/erhai/DiagnosticMemory.c.inc', 'firmware/erhai/uefi-erhai.patch', 'firmware/diagnostic/Checkpoint.h',
              'boot/darwin/DarwinRam.c', 'boot/darwin/DarwinRam.inf', 'boot/darwin/Handoff.h',
              'boot/darwin/MemoryHandoff.inc', 'tools/erhai-memory.py']
+    files += ['boot/darwin/DarwinBoot/' + name for name in ('Entry.S', 'BootArgs.h', 'WindowSize.h', 'DarwinBoot.c')]
     if esp:
         files += ['tools/uefi-ufs-stage.py', 'drivers/soc/ufs/Erhai.h', 'drivers/soc/ufs/SmmuTakeover.h']
-        files += ['pins/ufs-loader.lock.toml']
         files += ['firmware/ufs-loader/' + name for name in ('EspVolume.c', 'EspVolume.h',
-                  'Transport.c', 'Transport.h', 'Stream.cpp', 'EspBundle.c', 'EspBundle.h')]
+                  'Transport.c', 'Transport.h', 'Stream.cpp', 'EspBundle.c', 'EspBundle.h',
+                  'PianoUfsDmaLayout.c', 'PianoUfsDmaLayout.h', 'PianoGpt.c', 'PianoGpt.h')]
     for name in files:
         version.update(name.encode() + b'\0' + (REPO / name).read_bytes() + b'\0')
     return version.hexdigest()
@@ -645,10 +640,6 @@ def build_firmware(output, inputs, src, esp, board_config, memory_map):
         uefi = src / 'uefi'
         for tree in lock['tree']:
             checkout('uefi/' + tree['path'], tree, inputs, uefi / tree['path'], objects_only=True)
-    community = src / 'board-patch'
-    checkout('board-patch', lock['board_patch'], inputs, community, objects_only=True)
-    darwin = src / 'DarwinBoot'
-    checkout('DarwinBoot', PIN['darwinboot'], inputs, darwin, objects_only=True)
     # A changed configuration must also restage the generated C memory map.
     build = output / f'firmware{variant}' / version
     build.parent.mkdir(exist_ok=True)
@@ -656,15 +647,12 @@ def build_firmware(output, inputs, src, esp, board_config, memory_map):
         # Publish only a complete source tree; an interrupted compiler can then resume.
         with tempfile.TemporaryDirectory(dir=output) as preparation:
             staged = Path(preparation) / 'source'
-            run(sys.executable, REPO / 'tools/fw-prepare-diagnostic.py', '--uefi', uefi, '--community', community,
+            run(sys.executable, REPO / 'tools/fw-prepare-diagnostic.py', '--uefi', uefi,
                 '--secpart', secpart, '--output', staged)
-            run(sys.executable, REPO / 'tools/boot-stage-darwin.py', staged, darwin, '--board-config', board_config, '--memory-map', memory_map)
+            run(sys.executable, REPO / 'tools/boot-stage-darwin.py', staged, '--board-config', board_config, '--memory-map', memory_map)
             if esp:
-                loader = tomllib.loads((REPO / 'pins/ufs-loader.lock.toml').read_text())
-                source = src / 'sunuefi'
-                checkout('sunuefi', loader['sunuefi'], inputs, source, objects_only=True)
                 run(sys.executable, REPO / 'tools/uefi-ufs-stage.py', '--tree', staged, '--mode', 'boot',
-                    '--esp-name', 'macos_esp', '--sunuefi', source)
+                    '--esp-name', 'macos_esp')
             staged.rename(build)
     image = container_image(inputs, src)
     jobs = build_jobs()
@@ -714,10 +702,6 @@ def pack_boot(output, inputs, data, trust, persistent=False, esp=False, reset_af
               project=None):
     directory = output / 'boot-inputs'
     directory.mkdir(exist_ok=True)
-    image_lock = tomllib.loads((REPO / 'pins/image-tools.lock.toml').read_text())
-    adt = image_lock['unixnu-adt-chosen-children']
-    checkout('UniXNU', {'url': adt['git'], 'commit': adt['base_commit']}, inputs, directory / 'UniXNU')
-    checkout('soc-dts', PIN['soc_dts'], inputs, directory / 'soc-dts')
     for key in ('dtc', 'libfdt', 'linux_boot'):
         pin = PIN[key]
         deb = directory / pin['filename']
@@ -743,7 +727,6 @@ def pack_boot(output, inputs, data, trust, persistent=False, esp=False, reset_af
     command = ['python3', '/project/tools/boot-build-kc.py', '--kc', f'/build/kernelcollection{suffix}.bin',
                '--fd', f'/build/erhai{variant}.fd', '--dtb', '/build/boot-inputs/erhai-abl.dtb',
                '--adt-tools', '/build/driver-inputs/native/tooling/adt',
-               '--soc-dts', '/build/boot-inputs/soc-dts/soc/sm8750/dts', '--unixnu', '/build/boot-inputs/UniXNU',
                '--abl-splash-region', '--unique-chip-id', chip_identity(inputs)[0], '--output', f'/build/{filename}']
     if esp:
         command += ['--esp-bundle', '/build/BOOT.BIN']
@@ -924,16 +907,50 @@ def graphics_compile(output, inputs, script):
             'python3', str(Path('/project/tools/build-support') / script))
 
 
+def graphics_versions():
+    """What the Metal bridge, Turnip and the signed graphics products are built from. A product
+    whose stamp differs is rebuilt; an existing file alone does not make it current."""
+    def update(state, paths):
+        for path in paths:
+            for file in sorted([path] if path.is_file() else (p for p in path.rglob('*') if p.is_file())):
+                state.update(file.relative_to(REPO).as_posix().encode() + b'\0' + file.read_bytes() + b'\0')
+    native = tomllib.loads((REPO / 'pins/image-tools.lock.toml').read_text())['native-desktop-recipe']
+    common = json.dumps([PIN['builder'], native, PIN['mac_sdk'], PIN['container']['image']], sort_keys=True).encode()
+    metal = hashlib.sha256(common)
+    update(metal, [REPO / 'tools/build-support/metal.py'])
+    turnip = hashlib.sha256(common)
+    update(turnip, [REPO / 'userland/turnip/patches', REPO / 'pins/gpu.lock.toml', REPO / 'boards/erhai/board.toml',
+                    REPO / 'tools/build-support/turnip.py', REPO / 'tools/build-support/darwin-ld'])
+    turnip.update(PIN['mesa']['commit'].encode())
+    signed = hashlib.sha256((metal.hexdigest() + turnip.hexdigest()).encode() + json.dumps(PIN['signer'], sort_keys=True).encode())
+    update(signed, [REPO / 'tools/build-support/graphics.py', REPO / 'userland/metal', REPO / 'userland/firmware-loader',
+                    REPO / 'userland/metal-probe'])
+    return {'metal': metal.hexdigest(), 'turnip': turnip.hexdigest(), 'graphics': signed.hexdigest()}
+
+
+def graphics_current(output, name):
+    stamp = output / f'{name}.inputs.sha256'
+    return stamp.is_file() and stamp.read_text() == graphics_versions()[name]
+
+
 def turnip(output, inputs):
-    if not (output / 'turnip/abi/NativeAdrenoABI.h').is_file():
+    if not graphics_current(output, 'turnip'):
+        # The series is applied to the Mesa checkout in place: a changed series or ABI needs a fresh tree.
+        for name in ('mesa', 'abi', 'compile'):
+            shutil.rmtree(output / 'turnip' / name, ignore_errors=True)
         turnip_sources(output, inputs)
     graphics_compile(output, inputs, 'turnip.py')
+    (output / 'turnip.inputs.sha256').write_text(graphics_versions()['turnip'])
 
 
 def graphics(output, inputs):
-    if not (output / 'metal/builder/out/metal/bridge/libnative_metal_bridge.a').is_file():
+    if graphics_current(output, 'graphics'):
+        return
+    if not graphics_current(output, 'metal'):
+        shutil.rmtree(output / 'metal', ignore_errors=True)
         metal(output, inputs)
-    if not (output / 'turnip/libvulkan_freedreno.dylib').is_file():
+        (output / 'metal.inputs.sha256').write_text(graphics_versions()['metal'])
+    if not graphics_current(output, 'turnip'):
         turnip(output, inputs)
     directory = output / 'graphics-tools'
     directory.mkdir(exist_ok=True)
@@ -946,6 +963,7 @@ def graphics(output, inputs):
             shutil.copyfileobj(src, dst)
     (directory / 'rcodesign').chmod(0o755)
     graphics_compile(output, inputs, 'graphics.py')
+    (output / 'graphics.inputs.sha256').write_text(graphics_versions()['graphics'])
 
 
 def data_capacity(layout):
@@ -1195,8 +1213,7 @@ def main():
             print(output / 'rotate/install.tar')
             return
     if args.target == 'desktop':
-        if not (output / 'graphics/erhai-metal-probe').is_file():
-            graphics(output, inputs)
+        graphics(output, inputs)
         module = runpy.run_path(str(REPO / 'tools/build-support/desktop.py'))
         work = module['build'](output, inputs, args.recipe, data_size)
         run(sys.executable, __file__, 'boot', '--inputs', inputs, '--output', output, *mode,
@@ -1279,7 +1296,7 @@ def main():
     if not (sdk / 'SDKSettings.json').is_file() or digest(sdk / 'SDKSettings.json') != PIN['sdk']['settings_sha256']:
         sys.exit(f'Copy the iPhoneOS 26.5 SDK from Xcode to {sdk}')
     output.mkdir(parents=True, exist_ok=True)
-    if any((output / name).exists() for name in ('builder', 'kernel-patches', 'downloads')):
+    if any((output / name).exists() for name in ('builder', 'downloads')):
         sys.exit(f'Choose a fresh output for a clean kernel build: {output}')
     sources = output / 'builder'
     checkout('builder', PIN['builder'], inputs, sources)
@@ -1293,12 +1310,8 @@ def main():
         checkout(name, pin, inputs, sources / pin['path'])
 
     xnu = sources / 'out/k27/xnu'
-    patch_cache = output / 'kernel-patches'
-    if (inputs / 'kernel-patches').is_dir():
-        shutil.copytree(inputs / 'kernel-patches', patch_cache)
     reference = inputs / 'git/xnu'
-    run(sys.executable, REPO / 'tools/xnu-tree', 'sync', xnu, '--cache', patch_cache,
-        *(['--reference', reference] if reference.is_dir() else []))
+    run(sys.executable, REPO / 'tools/xnu-tree', 'sync', xnu, *(['--reference', reference] if reference.is_dir() else []))
     # Firehose uses the original XNU headers.
     original = sources / lock['git']['xnu']['path']
     run('git', 'clone', '-q', '--local', '--no-checkout', xnu, original)
@@ -1307,7 +1320,7 @@ def main():
 
     downloads = output / 'downloads'
     downloads.mkdir()
-    for name in ('cltools', 'kdk', 'kdk_headers', 'parser'):
+    for name in ('cltools', 'kdk'):
         pin = PIN[name]
         stage_file(pin, inputs, downloads / pin['filename'])
 

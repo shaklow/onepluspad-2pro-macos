@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-[source]
-url = "https://github.com/yzddmr6/onepluspad-2pro-mainline.git"
-commit = "0d1d32e870c94e5aff06f5b5b01aa5f3372ceaaf"
-paths = ["tools/prepare-dualboot.py", "tools/install.py", "initramfs/usb-acm"]
-license = "GPL-2.0-only"
-
-# soc0 attribute names and formats used by tools/installer/sensors.py.
-[socinfo]
-url = "https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git"
-commit = "45fb9bd6ae5ba2942fc1d53e4b6b46ef76992f71"
-path = "drivers/soc/qcom/socinfo.c"
-sha256 = "4ea5358ffda704d4b5ca1b48b6f306c70570684805a92b41bdf0ab9ee14ff37c"
-license = "GPL-2.0-only"
-
 [[deb]]
 name = "busybox-static"
 version = "1:1.36.1-6ubuntu3"

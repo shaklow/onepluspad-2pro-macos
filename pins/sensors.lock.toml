@@ -10,7 +10,7 @@ license = "BSD-2-Clause-Patent"
 # config/ is vendor etc/sensors/config, odm-config/ is odm etc/sensor/config.
 [stock]
 release = "OPD2413_11.C.34_1340_202607031844"
-archive_pin = "firmware.lock.toml#stock"
+archive_sha256 = "71bd5d0cf23b2a46e7b134a3a362c3703322aaaaf3a9951938c827d8b3a67bde"
 vendor_image_sha256 = "e632b0ff3ad829a805e4dbb61c798eba2c22e79fd2331d273494fd979e12919a"
 odm_image_sha256 = "66178408a76a657e0ad5309b2730fe06eb98e972a7663eccd6fe0251b5752eac"
 extraction = "fsck.erofs --extract of vendor.img and odm.img, no mount"

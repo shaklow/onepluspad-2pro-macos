@@ -31,7 +31,7 @@ def version():
     board = tomllib.loads((PROJECT/'boards/erhai/board.toml').read_text())
     digest = hashlib.sha256(repr((board['audio'], board['adsp'])).encode())
     digest.update(compiler_inputs())
-    files = [LOCK, PROJECT/'pins/audio-input.lock.toml', Path(__file__), PROJECT/'firmware/vendor/erhai/audio/aw88261_acf.bin']
+    files = [LOCK, Path(__file__), PROJECT/'firmware/vendor/erhai/audio/aw88261_acf.bin']
     for folder in (AUDIO, ADSP, CAPTURE, PROJECT/'drivers/soc/audio-output'):
         files.extend(sorted(p for p in folder.rglob('*') if p.is_file() and p.suffix in ('.cpp', '.c', '.h', '.py', '.json', '.patch', '.toml')))
     for path in files:

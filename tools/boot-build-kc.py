@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Package a fileset KC and its board ADT for a temporary v2 boot."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,6 +16,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 BOARD = ROOT / "boards/erhai"
+ADT = ROOT / "boot/adt"
 BASE_ARGS = "-v pstore-console=0xAFFFA0000 pstore-console-size=0x40000 vm_compression_limit=1572864"
 
 def abl_dtb(path, work, splash_region):
@@ -34,26 +34,16 @@ def abl_dtb(path, work, splash_region):
     subprocess.run(["fdtput", "-t", "s", target, node, "label", "cont_splash_region"], check=True)
     return target.read_bytes()
 
-def stage_adt_sources(source, work):
-    """Derive the small generator package without modifying its source checkout."""
+def stage_adt_sources(work):
+    """Patch temporary copies of the imported generator modules (boot/adt/unixnu)."""
     target = work / "UniXNU"
     modules = target / "scripts/unixnu"
     modules.mkdir(parents=True)
     for name in ("__init__.py", "config.py", "devicetree.py", "profiles.py", "util.py"):
-        shutil.copyfile(source / "scripts/unixnu" / name, modules / name)
-    pin = tomllib.loads((ROOT / "pins/image-tools.lock.toml").read_text())["unixnu-adt-chosen-children"]
-    patch = ROOT / pin["patch"]
-    if hashlib.sha256(patch.read_bytes()).hexdigest() != pin["patch_sha256"]:
-        raise ValueError("chosen child-node patch does not match its pin")
-    command = ["patch", "--batch", "--fuzz=0", "-p1", "-i", str(patch)]
-    check = subprocess.run(command + ["--dry-run", "--forward"], cwd=target, capture_output=True)
-    if check.returncode == 0:
-        subprocess.run(command + ["--forward"], cwd=target, check=True)
-    else:
-        # An upstream generator that already contains this change needs no patch.
-        subprocess.run(command + ["--dry-run", "--reverse"], cwd=target, check=True)
-    subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", ROOT / "boot/patches/adt-memory-banks.patch"],
-                   cwd=target, check=True)
+        shutil.copyfile(ADT / "unixnu" / name, modules / name)
+    for patch in ("unixnu-chosen-children.patch", "adt-memory-banks.patch"):
+        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", ROOT / "boot/patches" / patch],
+                       cwd=target, check=True)
 
 
 USERLAND_BOOT_PREFIXES = (
@@ -135,7 +125,7 @@ def write_identity_with_tail(src, dst, tail, persistent=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("kc", "fd", "dtb", "output", "adt-tools", "soc-dts", "unixnu"):
+    for name in ("kc", "fd", "dtb", "output", "adt-tools"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--board-config", type=Path, default=BOARD / "board.toml")
     parser.add_argument("--root-volume-uuid")
@@ -200,10 +190,10 @@ def main():
         (device / "board.toml").symlink_to(identity_path)
         (device / "dts/piano.dts").write_text(dts)
         (device / "configs/k27-gop-display.toml").symlink_to(BOARD / "gop.toml")
-        stage_adt_sources(args.unixnu.resolve(), work)
+        stage_adt_sources(work)
         common = work / "UniXNU-sm8750-common"
         common.mkdir()
-        (common / "dts").symlink_to(args.soc_dts.resolve())
+        (common / "dts").symlink_to(ADT / "dts")
         tree = work / "erhai.adt"
         subprocess.run([sys.executable, generator, tree, "--identity", identity_path,
                         "--root-volume-uuid", args.root_volume_uuid, "--systemos-uuid", args.systemos_uuid,

@@ -29,12 +29,12 @@ def board_memory(config, layout=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("uefi", "community", "secpart", "output"):
+    for name in ("uefi", "secpart", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
     pins = tomllib.loads((ROOT / "pins/firmware.lock.toml").read_text())
-    board = pins["board_patch"]
-    patch = subprocess.check_output(["git", "-C", args.community, "show", board["commit"] + ":" + board["path"]])
+    # linux0922/UniXNU-erhai's board package (see NOTICE).
+    patch = (ROOT / "firmware/erhai/uefi-erhai.patch").read_bytes()
     args.output.mkdir(parents=True, exist_ok=False)
     for tree in pins["tree"]:
         path = tree["path"]

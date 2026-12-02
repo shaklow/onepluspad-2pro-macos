@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Join the panel's factory luminance calibration to its KTZ8868 register codes."""
-import hashlib
 from pathlib import Path
 import re
 import sys
@@ -14,18 +13,10 @@ ROOT = HERE.parents[3]
 
 
 def generate(board_path, destination):
-    pins = tomllib.loads((ROOT / 'pins/backlight.lock.toml').read_text())
     board = tomllib.loads(board_path.read_text())['display']['backlight']
-
-    def stock(section):
-        pin = pins[section]
-        data = (HERE / 'vendor' / Path(pin['member']).name).read_bytes()
-        if hashlib.sha256(data).hexdigest() != pin['sha256']:
-            raise ValueError(f'Mismatched panel input: {pin["member"]}')
-        return data
-
-    table = ET.fromstring(stock('panel')).find('brightness_table')
-    body = re.search(rb'backlight_map\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}', stock('register_map'), re.S)
+    # The stock panel calibration and the OnePlus register map; their .license files name the sources.
+    table = ET.fromstring((HERE / 'vendor/display_brightness_config_P_D.xml').read_bytes()).find('brightness_table')
+    body = re.search(rb'backlight_map\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}', (HERE / 'vendor/oplus_bl_ic_ktz8868.h').read_bytes(), re.S)
     codes = [int(x) for x in re.findall(rb'\d+', body[1])]
     rows = []
     high = 0

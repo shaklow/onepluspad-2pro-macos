@@ -5,7 +5,7 @@ commit = "3365412ecd7bfe63fd7a7c83e309a25c8bec6119"
 
 [firmware]
 release = "OPD2413_11.C.34_1340_202607031844"
-archive_pin = "firmware.lock.toml#stock"
+archive_sha256 = "71bd5d0cf23b2a46e7b134a3a362c3703322aaaaf3a9951938c827d8b3a67bde"
 license = "LicenseRef-OnePlus-C34-Stock"
 license_note = "Original vendor firmware. No standalone license has been identified for these OTA members."
 
@@ -15,17 +15,3 @@ image = "odm.img"
 member = "/firmware/aw882xx_acf.bin"
 size = 4976
 sha256 = "97ae5a34df87637eb7b68e92dbfedf1930253a1843c0140389d9fb0ae09d1ac7"
-
-[linux_codec]
-url = "https://github.com/yzddmr6/linux-sm8750.git"
-commit = "658c139dd9f3f51acd019545febb65f7a7956be2"
-path = "sound/soc/codecs/aw88261.c"
-header = "sound/soc/codecs/aw88261.h"
-source_sha256 = "7b9e59b5430cc8a6f021218cbb5ec7d71fb5e98fd45fa82f084068f836c5e790"
-header_sha256 = "3eaa1495ed0eecf93bc7a68abc134da61dd0bac0457c59de0fb9e26e67f77fc8"
-
-[board_topology]
-url = "https://github.com/yzddmr6/onepluspad-2pro-mainline.git"
-commit = "7b862f9066dbc53f8646e7513188c7adb4400280"
-path = "packaging/audio/OnePlus-Pad-2-Pro.m4"
-sha256 = "13b6788c915eb77649d4ca0505f79a03b91231a99060274c607971cdf8baf8f0"

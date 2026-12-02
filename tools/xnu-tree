@@ -12,11 +12,9 @@ disposable working copy. `sync` refuses to touch a checkout that has
 uncommitted changes or commits that are not in the series.
 """
 import argparse
-import hashlib
 import os
 import subprocess
 import tempfile
-import urllib.request
 import sys
 import tomllib
 from pathlib import Path
@@ -39,6 +37,11 @@ def pin():
     return xnu['url'], xnu['commit'], REPO / 'kernel' / 'patches' / xnu['version']
 
 
+def imported(name):
+    # Patches outside local/ come from other repositories and keep their original form.
+    return not name.startswith('local/')
+
+
 def series(patches):
     listing = patches / 'series'
     if not listing.exists():
@@ -47,45 +50,7 @@ def series(patches):
     return [line for line in lines if line and not line.startswith('#')]
 
 
-def patch_input(name, patches, cache):
-    if not name.startswith('@'):
-        return patches / name
-    record = tomllib.loads(LOCK.read_text())['patches'][name[1:]]
-    digest = record['sha256']
-    cache.mkdir(parents=True, exist_ok=True)
-    raw_path = cache / digest
-    if raw_path.exists():
-        raw = raw_path.read_bytes()
-    else:
-        request = urllib.request.Request(record['url'], headers={'User-Agent': 'native-macos-build'})
-        with urllib.request.urlopen(request, timeout=60) as response:
-            raw = response.read()
-    if hashlib.sha256(raw).hexdigest() != digest:
-        sys.exit(f'{name}: SHA-256 does not match the kernel pin')
-    raw_path.write_bytes(raw)
-    if raw.startswith(b'diff --git'):
-        raw = (f"From: {record['author']}\nDate: {record['date']}\n"
-               f"Subject: [PATCH] {record['subject']}\n\n").encode() + raw
-    elif 'author_email' in record:
-        # Preserve the upstream name when its mailbox omitted an email address.
-        lines = raw.splitlines(keepends=True)
-        for i, line in enumerate(lines):
-            if line.startswith(b'From: '):
-                lines[i] = line.rstrip(b'\r\n') + f" <{record['author_email']}>\n".encode()
-                break
-        raw = b''.join(lines)
-    origin = f"Origin: {record['url']}\n\n".encode()
-    marker = b'\n---\n'
-    if marker in raw:
-        raw = raw.replace(marker, b'\n' + origin + b'---\n', 1)
-    else:
-        raw = raw.replace(b'\ndiff --git ', b'\n' + origin + b'diff --git ', 1)
-    mailbox = cache / (digest + '.mail')
-    mailbox.write_bytes(raw)
-    return mailbox
-
-
-def sync(tree, cache, reference=None):
+def sync(tree, reference=None):
     url, commit, patches = pin()
     names = series(patches)
     if (tree / '.git').exists():
@@ -100,7 +65,7 @@ def sync(tree, cache, reference=None):
         tree.mkdir(parents=True, exist_ok=True)
         git(tree, 'init', '-q')
         git(tree, 'remote', 'add', 'origin', url)
-    inputs = [patch_input(name, patches, cache) for name in names]
+    inputs = [patches / name for name in names]
     git(tree, 'fetch', '-q', '--depth', '1', str(reference) if reference else 'origin', commit)
     git(tree, 'checkout', '-q', '-B', 'work', commit)
     for path in inputs:
@@ -109,7 +74,7 @@ def sync(tree, cache, reference=None):
     print(f'{tree}: {commit[:12]} + {len(names)} patches')
 
 
-def export(tree, cache):
+def export(tree):
     _, commit, patches = pin()
     if git(tree, 'status', '--porcelain', capture=True):
         sys.exit(f'{tree}: uncommitted changes; commit them first')
@@ -119,8 +84,8 @@ def export(tree, cache):
     for index, sha in enumerate(hashes):
         text = git(tree, 'format-patch', '-1', '--stdout', '--no-signature',
                    '--zero-commit', '--no-stat', sha, capture=True, strip=False)
-        if index < len(old) and old[index].startswith('@'):
-            expected = patch_input(old[index], patches, cache)
+        if index < len(old) and imported(old[index]):
+            expected = patches / old[index]
             # Some upstream patches omit diff/index headers. Compare their
             # resulting trees, rather than a formatting-dependent patch ID.
             with tempfile.TemporaryDirectory() as temporary:
@@ -144,9 +109,8 @@ def export(tree, cache):
             license_path.write_text('SPDX-License-Identifier: APSL-2.0\n')
         names.append(str(name))
     for stale in set(old) - set(names):
-        if not stale.startswith('@'):
-            (patches / stale).unlink(missing_ok=True)
-            (patches / (stale + '.license')).unlink(missing_ok=True)
+        (patches / stale).unlink(missing_ok=True)
+        (patches / (stale + '.license')).unlink(missing_ok=True)
     (patches / 'series').write_text('# SPDX-License-Identifier: APSL-2.0\n' + ''.join(f'{name}\n' for name in names))
     git(tree, 'update-ref', 'refs/xnu-tree/applied', 'HEAD')
     print(f'{patches}: {len(names)} patches')
@@ -156,13 +120,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command', choices=['sync', 'export'])
     parser.add_argument('tree', type=Path)
-    parser.add_argument('--cache', type=Path, default=Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'onepluspad-macos/kernel-patches')
     parser.add_argument('--reference', type=Path, help='Fetch the pinned Apple commit from an existing local Git tree')
     args = parser.parse_args()
     if args.command == 'sync':
-        sync(args.tree.resolve(), args.cache.resolve(), args.reference.resolve() if args.reference else None)
+        sync(args.tree.resolve(), args.reference.resolve() if args.reference else None)
     else:
-        export(args.tree.resolve(), args.cache.resolve())
+        export(args.tree.resolve())
 
 
 if __name__ == '__main__':

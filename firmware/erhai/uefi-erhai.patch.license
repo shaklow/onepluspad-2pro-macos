@@ -1,0 +1,3 @@
+SPDX-License-Identifier: BSD-2-Clause-Patent
+Origin: https://github.com/linux0922/UniXNU-erhai, 5d1f305549cb2c5376f583e08a628546efca064b, patches/uefi-erhai.patch
+The files it adds carry Project Mu BSD-2-Clause-Patent headers where they have one; the repository has no separate licence file.

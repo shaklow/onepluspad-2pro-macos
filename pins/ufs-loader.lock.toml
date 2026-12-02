@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
-[sunuefi]
-url = "https://github.com/slwyts/Project-SunUEFI.git"
-commit = "e195e1c7f11a2beb89648abf5c74b72d9071a66d"
-license = "BSD-2-Clause-Patent"
-path = "uefi/core/storage"
-files = ["PianoUfsDmaLayout.c", "PianoUfsDmaLayout.h", "PianoGpt.c", "PianoGpt.h"]

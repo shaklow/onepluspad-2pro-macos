@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 release = "OPD2413_11.C.34_1340_202607031844"
-archive_pin = "firmware.lock.toml#stock"
+archive_sha256 = "71bd5d0cf23b2a46e7b134a3a362c3703322aaaaf3a9951938c827d8b3a67bde"
 
 [[file]]
 path = "firmware/vendor/erhai/WCN7860/amss20.bin"

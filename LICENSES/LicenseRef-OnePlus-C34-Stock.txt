@@ -5,8 +5,8 @@ This identifier marks files taken unchanged from the OnePlus Pad 2 Pro
 records where the files come from. It is not a licence and grants no rights.
 
 Source
-  The update package is pinned in pins/firmware.lock.toml ([stock]: download
-  URL and SHA-256). The marked files are members of these partition images
+  pins/stock-license-status.lock.toml records the update package's SHA-256
+  (archive_sha256). The marked files are members of these partition images
   in that package:
     modem.img       ADSP firmware and its device tree (/image) and
                     WCN7860 Wi-Fi firmware (/image/peach)

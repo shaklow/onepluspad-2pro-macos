@@ -3,10 +3,9 @@
 url = "https://github.com/Droid-VM/macOS-DroidVM.git"
 commit = "854aac22da246ae8ddacf253e19ad9b04c37d2dd"
 
+# The local tag of tools/build-support/Dockerfile: its suffix is the first 16 hex digits
+# of the file's SHA-256, so a changed recipe builds a new image. Change both together.
 [container]
-url = "https://raw.githubusercontent.com/yzddMr6/GunyahVM/a90a5b4c23aebd424a610b21885f22680b2b2695/third_party/macos/kit/Dockerfile"
-sha256 = "3c36c87a07262734e989879417321c0faf7736f8a1ae34fc5ee3ac20428fc0fd"
-filename = "Dockerfile"
 image = "gunyahvm-macos-kit-build:3c36c87a07262734"
 
 [cltools]
@@ -21,16 +20,6 @@ url = "https://download.developer.apple.com/Developer_Tools/Kernel_Debug_Kit_26.
 filename = "Kernel_Debug_Kit_26.5.2_build_25F84.dmg"
 sha256 = "faef4393becf65c88a2791770904909babf1826d23d2ea478bf878a6417851ab"
 
-[kdk_headers]
-url = "https://raw.githubusercontent.com/none24smu/UniXNU/42adb3b4a15b494cad71908c6a91b6347afebf37/scripts/kdk-headers.py"
-filename = "kdk-headers.py"
-sha256 = "8103a6210ccdc2bda4e7144766be77c78ae68dd389074dab559583e8c60fafe8"
-
-[parser]
-url = "https://files.pythonhosted.org/packages/b5/29/c8212e5b3f7e0f164b425e19f0b58780751d744773805dc35c5b16487a30/openstep_parser-2.0.3-py3-none-any.whl"
-filename = "openstep_parser-2.0.3-py3-none-any.whl"
-sha256 = "f219954501e92ced2d3589781201786a930e9a8738128f193b4a425bbee517be"
-
 [sdk]
 url = "https://developer.apple.com/download/all/?q=Xcode%2026.5"
 directory = "iPhoneOS26.5.sdk"
@@ -41,10 +30,6 @@ url = "https://developer.apple.com/download/all/?q=Xcode%2026.1"
 directory = "MacOSX26.1.sdk"
 settings_sha256 = "5129596158c8ed65953feb9f40eac98e74c8e4fcf5acb5629a0642f3f65663ff"
 
-[network_headers]
-url = "https://github.com/apple-oss-distributions/IONetworkingFamily.git"
-commit = "bb910e2b458939f6b1f53c0fa6907f258b431ea4"
-
 [display_reference]
 build = "26A434"
 member = "kernelcache.release.vma2"
@@ -54,14 +39,6 @@ sha256 = "ca55ea8c4c86170e870380ae5501b8b43adb2d2d3db28be4531b3040653be203"
 build = "26C5035r"
 member = "kernelcache.release.mac17j"
 sha256 = "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
-
-[darwinboot]
-url = "https://github.com/UniXNU/DarwinBoot.git"
-commit = "8544957e04bdc43e2aac9243764ac16979f15c42"
-
-[soc_dts]
-url = "https://github.com/zenkernelsam/UniXNU_elden.git"
-commit = "689e6e6e657423b869511c095f7f3ecf9be8a0eb"
 
 [linux_boot]
 url = "https://github.com/yzddmr6/onepluspad-2pro-mainline/releases/download/apt/erhai-kernel-image-7.4.0-rc2-erhai-dev-g658c139dd9f3-a464d6c0f_0.12.2_2bg658c139dd9f3.be7088577_arm64.deb"

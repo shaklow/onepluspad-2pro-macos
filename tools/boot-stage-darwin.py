@@ -5,17 +5,15 @@ import argparse
 from pathlib import Path
 import runpy
 import shutil
-import subprocess
 import tomllib
 
 repo = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("firmware", type=Path)
-parser.add_argument("upstream", type=Path)
 parser.add_argument("--board-config", type=Path, default=repo / "boards/erhai/board.toml")
 parser.add_argument("--memory-map", type=Path, required=True)
 args = parser.parse_args()
-firmware, upstream = args.firmware, args.upstream
+firmware = args.firmware
 board_memory = runpy.run_path(str(repo / "tools/fw-prepare-diagnostic.py"))["board_memory"]
 mem = runpy.run_path(str(repo / 'tools/erhai-memory.py'))
 layout = mem['load'](args.memory_map)
@@ -23,10 +21,9 @@ base, size, _ = board_memory(tomllib.loads(args.board_config.read_text()), layou
 board = firmware / "Platforms/OnePlus/erhaiPkg"
 driver = board / "DarwinRam"
 driver.mkdir()
-# Origin: UniXNU/DarwinBoot, the arm64e MH_FILESET parser and EL1 handoff.
-revision = tomllib.loads((repo / "pins/kernel-build.lock.toml").read_text())["darwinboot"]["commit"]
+# boot/darwin/DarwinBoot: UniXNU/DarwinBoot's arm64e MH_FILESET parser and EL1 handoff (see NOTICE).
 def source(name):
-    return subprocess.check_output(["git", "-C", upstream, "show", revision + ":DarwinBootPkg/Driver/" + name])
+    return (repo / "boot/darwin/DarwinBoot" / name).read_bytes()
 for name in ("Entry.S", "BootArgs.h", "WindowSize.h"):
     (driver / name).write_bytes(source(name))
 c = source("DarwinBoot.c").decode()

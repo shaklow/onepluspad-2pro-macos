@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Collect the stock inputs for this board from Ubuntu over SSH or a local full OTA."""
+"""Collect the stock UEFI configuration and GPU firmware for this board from its Ubuntu over SSH."""
 import argparse
 import base64
 import hashlib
@@ -11,13 +11,10 @@ import os
 from pathlib import Path
 import re
 import runpy
-import shutil
 import struct
 import subprocess
-import sys
 import tempfile
 import tomllib
-import zipfile
 
 PROJECT = Path(__file__).resolve().parents[1]
 PINS = tomllib.loads((PROJECT / 'pins/firmware.lock.toml').read_text())
@@ -109,73 +106,13 @@ def secpart(uefi):
     return matches[0]
 
 
-def ota_extractor(inputs, temp):
-    pin = tomllib.loads((PROJECT / 'pins/image-tools.lock.toml').read_text())['ota_extractor']
-    installed = shutil.which('payload_dumper')
-    if installed:
-        with open(installed, 'rb') as stream:
-            if hashlib.file_digest(stream, 'sha256').hexdigest() == pin['binary_sha256']:
-                return installed
-    archive = temp / pin['filename']
-    stage = runpy.run_path(str(PROJECT / 'tools/build'))['stage_file']
-    stage(pin, inputs, archive)
-    with zipfile.ZipFile(archive) as zipped:
-        member, = [n for n in zipped.namelist() if Path(n).name == 'payload_dumper']
-        data = zipped.read(member)
-    if hashlib.sha256(data).hexdigest() != pin['binary_sha256']:
-        raise ValueError('Unexpected payload_dumper binary digest')
-    binary = temp / 'payload_dumper'
-    binary.write_bytes(data)
-    binary.chmod(0o700)
-    return binary
-
-
-def collect_ota(ota, missing, temp, inputs):
-    if not ota.is_file():
-        raise ValueError(f'Missing local full OTA: {ota}')
-    with ota.open('rb') as stream:
-        if hashlib.file_digest(stream, 'sha256').hexdigest() != PINS['stock']['sha256']:
-            raise ValueError(f'Expected the pinned {PINS["stock"]["release"]} full OTA')
-    partitions = []
-    if 'SecParti.cfg' in missing:
-        partitions.append('uefi')
-    wifi = runpy.run_path(str(PROJECT / 'tools/wifi-stock.py'))
-    wireless = {f['name'] for f in wifi['BOARD']} & missing
-    gpu = missing - {'SecParti.cfg'} - wireless
-    for part in ('modem', 'odm'):
-        if wireless.intersection(wifi['PIN'][part]['files']):
-            partitions.append(part)
-    if gpu:
-        partitions.append('vendor')
-    images = temp / 'partitions'
-    subprocess.run([ota_extractor(inputs, temp), '--images', ','.join(partitions), '--threads', '4',
-                    '--out', images, ota.resolve()], check=True)
-    data = {}
-    if 'uefi' in partitions:
-        data['SecParti.cfg'] = secpart((images / 'uefi.img').read_bytes())
-    if gpu:
-        vendor = temp / 'vendor'
-        fsck = wifi['program']('fsck.erofs', 'erofs', inputs, temp)
-        subprocess.run([fsck, '--no-preserve', f'--extract={vendor}', images / 'vendor.img'], check=True)
-        for name in gpu:
-            data[name] = (vendor / 'firmware' / name).read_bytes()
-    if wireless:
-        data.update(wifi['read_images'](inputs, images, temp, wireless))
-    return data
-
-
-def collect(inputs, host, ota):
+def collect(inputs, host):
     if inputs.resolve().is_relative_to(PROJECT):
         raise ValueError('Choose an inputs directory outside the source repository')
     pins = firmware_hashes()
     hashes = {**pins, 'SecParti.cfg': PINS['erhai']['secpart_sha256']}
     paths = {name: inputs / 'firmware' / name for name in pins}
     paths['SecParti.cfg'] = inputs / 'SecParti.cfg'
-    if ota:
-        board = tomllib.loads((PROJECT / 'boards/erhai/board.toml').read_text())
-        for f in board['wifi']['firmware']:
-            hashes[f['name']] = f['sha256']
-            paths[f['name']] = inputs / 'firmware/WCN7860' / f['name']
     missing = {n for n, p in paths.items() if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != hashes[n]}
     inputs.mkdir(parents=True, exist_ok=True)
 
@@ -204,34 +141,23 @@ def collect(inputs, host, ota):
     if host and missing:
         selected = {n: pins[n] for n in missing if n in pins}
         code = inspect.getsource(read_device) + f'\nread_device({selected!r}, {"SecParti.cfg" in missing!r})\n'
-        try:
-            raw = subprocess.check_output(['ssh', '-T', '--', host, 'python3 -B -'], input=code.encode())
-            blobs = {n: base64.b64decode(b, validate=True) for n, b in json.loads(raw).items()}
-            if 'uefi' in blobs:
-                blobs['SecParti.cfg'] = secpart(blobs.pop('uefi'))
-            install(blobs)
-        except (OSError, ValueError, lzma.LZMAError, struct.error, subprocess.CalledProcessError) as error:
-            if not ota:
-                raise
-            print(f'Tablet input unavailable ({error}); using the local OTA for the remaining files.', file=sys.stderr)
-    if ota and missing:
-        with tempfile.TemporaryDirectory(dir=inputs) as temp:
-            install(collect_ota(ota, missing, Path(temp), inputs))
+        raw = subprocess.check_output(['ssh', '-T', '--', host, 'python3 -B -'], input=code.encode())
+        blobs = {n: base64.b64decode(b, validate=True) for n, b in json.loads(raw).items()}
+        if 'uefi' in blobs:
+            blobs['SecParti.cfg'] = secpart(blobs.pop('uefi'))
+        install(blobs)
     if missing:
-        raise ValueError('Matching inputs still required: ' + ', '.join(sorted(missing)) +
-                         '. Supply the local C.34 full archive with --ota.')
+        raise ValueError('Matching inputs still required: ' + ', '.join(sorted(missing)))
     print(f'Stock inputs ready under {inputs}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inputs', type=Path, required=True)
-    parser.add_argument('--ssh', metavar='USER@TABLET', help='read the active UEFI and installed firmware from Ubuntu')
-    parser.add_argument('--ota', type=Path, help='local C.34 full OTA zip, also usable to supplement --ssh')
+    parser.add_argument('--ssh', metavar='USER@TABLET', required=True,
+                        help='read the active UEFI and installed firmware from Ubuntu')
     args = parser.parse_args()
-    if not (args.ssh or args.ota):
-        parser.error('supply --ssh or --ota')
     try:
-        collect(args.inputs, args.ssh, args.ota)
+        collect(args.inputs, args.ssh)
     except (OSError, ValueError, lzma.LZMAError, struct.error, subprocess.CalledProcessError) as error:
         parser.exit(1, f'stock-inputs: {error}\n')

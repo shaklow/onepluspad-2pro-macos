@@ -12,7 +12,7 @@
 
 ## 准备
 
-**平板**：一加平板 2 Pro，型号 OPD2413，512 GB 版本；Bootloader 已解锁，当前活动槽是 A。不需要先装 Ubuntu。
+**平板**：一加平板 2 Pro，型号 OPD2413，512 GB 版本（内存 12 GB 或 16 GB）；Bootloader 已解锁，当前活动槽是 A。不需要先装 Ubuntu。
 
 **电脑**：
 

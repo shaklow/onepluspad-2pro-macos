@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """Verify rEFInd packaging without private images or a connected tablet."""
 import importlib.util
+import json
+import os
 from pathlib import Path
 import runpy
 import struct
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -83,6 +87,35 @@ class Refind(unittest.TestCase):
             self.assertEqual(MODULE['request_efi'](android), b'prefix' + new + b'suffix')
             with self.assertRaisesRegex(ValueError, 'locked Omarchy'):
                 MODULE['request_efi'](android + b'extra')
+
+    def test_candidate_seals_with_the_bundled_avbtool(self):
+        shim = bytearray(64)
+        struct.pack_into('<QQ', shim, 16, len(shim), 8)
+        shim[56:60] = b'ARMd'
+        header = bytearray(PAGE)
+        struct.pack_into('<8sI', header, 0, b'ANDROID!', len(shim))
+        struct.pack_into('<II', header, 36, PAGE, 2)
+        efi = struct.pack('<3I', 0xd29bbda2, 0xf2a1bd42, 0xf2c00182)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'base.img').write_bytes(self.boot('raw', False))
+            (root / 'macos.img').write_bytes(header + shim)
+            (root / 'android.efi').write_bytes(efi)
+            out = root / 'candidate'
+            argv = ['boot-build-refind', '--base-boot', str(root / 'base.img'),
+                    '--macos-image', str(root / 'macos.img'), '--android-efi', str(root / 'android.efi'),
+                    '--output', str(out)]
+            limit = 8 * 1024 ** 2
+            with (patch.object(sys, 'argv', argv), patch.object(os, 'umask'),
+                  patch.dict(PIN, android_efi_sha256=sha(efi)),
+                  patch.dict(MODULE['main'].__globals__, LIMIT=limit,
+                             assemble_selector=lambda *args: b'selector')):
+                MODULE['main']()
+            candidate = (out / 'boot-refind.img').read_bytes()
+            report = json.loads((out / 'refind-boot.json').read_text())
+            self.assertEqual(len(candidate), limit)
+            self.assertEqual(candidate[-64:-60], b'AVBf')
+            self.assertEqual(report['boot_sha256'], sha(candidate))
 
 
 if __name__ == '__main__':

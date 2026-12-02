@@ -4,9 +4,6 @@
 import argparse
 import re
 import shutil
-import subprocess
-import tempfile
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,20 +11,17 @@ LOADER = ROOT / "firmware/ufs-loader"
 SOC = ROOT / "drivers/soc/ufs"
 
 
-def stage(tree, source, esp_name, mode):
+def stage(tree, esp_name, mode):
     board = tree / "Platforms/OnePlus/erhaiPkg"
     dest = board / ("DarwinRam" if mode == "boot" else "UfsLoader")
-    pin = tomllib.loads((ROOT / "pins/ufs-loader.lock.toml").read_text())["sunuefi"]
     if mode == "probe":
         dest.mkdir()
     common = ("EspVolume.c", "EspVolume.h", "Transport.c", "Transport.h", "Stream.cpp")
+    # The wire layouts and the GPT reader are Project-SunUEFI's uefi/core/storage files (see NOTICE).
+    sunuefi = ("PianoUfsDmaLayout.c", "PianoUfsDmaLayout.h", "PianoGpt.c", "PianoGpt.h")
     specific = ("EspBundle.c", "EspBundle.h") if mode == "boot" else ("Probe.inf", "Probe.c")
-    for name in (*common, *specific):
+    for name in (*common, *sunuefi, *specific):
         shutil.copyfile(LOADER / name, dest / name)
-    for name in pin["files"]:
-        data = subprocess.check_output(["git", "-C", source, "show",
-                                        f"{pin['commit']}:{pin['path']}/{name}"])
-        (dest / name).write_bytes(data)
     for name in ("SmmuTakeover.h", "Erhai.h"):
         shutil.copyfile(SOC / name, dest / name)
     shutil.copyfile(ROOT / "firmware/diagnostic/Checkpoint.h", dest / "Checkpoint.h")
@@ -85,19 +79,11 @@ def main():
     parser.add_argument("--mode", choices=("probe","boot"), default="probe",
                         help="diagnose the ESP or load its Darwin bundle")
     parser.add_argument("--tree", type=Path, required=True)
-    parser.add_argument("--sunuefi", type=Path, help="existing clone of the pinned source")
     parser.add_argument("--esp-name", required=True)
     args = parser.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]{1,35}", args.esp_name):
         parser.error("Expected an ASCII GPT partition label")
-    if args.sunuefi:
-        stage(args.tree, args.sunuefi, args.esp_name, args.mode)
-        return
-    pin = tomllib.loads((ROOT / "pins/ufs-loader.lock.toml").read_text())["sunuefi"]
-    with tempfile.TemporaryDirectory() as cache:
-        subprocess.run(["git", "init", "-q", cache], check=True)
-        subprocess.run(["git", "-C", cache, "fetch", "-q", "--depth=1", pin["url"], pin["commit"]], check=True)
-        stage(args.tree, cache, args.esp_name, args.mode)
+    stage(args.tree, args.esp_name, args.mode)
 
 
 if __name__ == "__main__":

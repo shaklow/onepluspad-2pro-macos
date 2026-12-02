@@ -55,8 +55,9 @@ def install_runtime():
 def build_tools():
     sdk = WORK / LOCK['toolchain']['sdk']
     LINUX.mkdir(parents=True)
-    wheel = PIN['parser']['filename']
-    shutil.copyfile(FILES / wheel, LINUX / wheel)
+    # setup-linux.py installs the openstep_parser wheel it finds here after checking its SHA-256.
+    wheel = PROJECT / 'tools/build-support/openstep_parser-2.0.3-py3-none-any.whl'
+    shutil.copyfile(wheel, LINUX / wheel.name)
     run('python3', WORK / 'compat/xnu-linux/scripts/setup-linux.py', 'build',
         '--sources', WORK / 'toolchains/linux-sources', '--output', LINUX, '--sdk', sdk,
         '--llvm-bin', '/usr/lib/llvm-21/bin', '--jobs', JOBS)
@@ -75,7 +76,7 @@ def build_headers():
     ENV['fakeroot'](X / 'fakeroot', int(JOBS))
     tmp = X / 'build/tmp'
     tmp.mkdir(exist_ok=True)
-    run('python3', FILES / PIN['kdk_headers']['filename'], '--dmg', FILES / PIN['kdk']['filename'],
+    run('python3', PROJECT / 'tools/build-support/kdk-headers.py', '--dmg', FILES / PIN['kdk']['filename'],
         X / 'kdk', env=dict(os.environ, TMPDIR=str(tmp)))
 
 

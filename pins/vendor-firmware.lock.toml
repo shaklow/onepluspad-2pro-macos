@@ -1,25 +1,9 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Binary members are relative to firmware/vendor/erhai/.
 release = "OPD2413_11.C.34_1340_202607031844"
-archive_pin = "firmware.lock.toml#stock"
+archive_sha256 = "71bd5d0cf23b2a46e7b134a3a362c3703322aaaaf3a9951938c827d8b3a67bde"
 stock_license = "LicenseRef-OnePlus-C34-Stock"
 stock_license_note = "Original vendor firmware from the OnePlus OTA. No standalone license text was identified for these stock members."
-
-[linux_firmware]
-url = "https://gitlab.com/kernel-firmware/linux-firmware.git"
-commit = "16a7a3f83c2f83239b0395faac8da4acbbbb0ffe"
-member = "qcom/gen80000_gmu.bin"
-license = "LicenseRef-LICENSE.qcom"
-
-[[linux_firmware.notice]]
-path = "LICENSE.qcom"
-url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/16a7a3f83c2f83239b0395faac8da4acbbbb0ffe/LICENSES/LICENSE.qcom"
-sha256 = "be904cd28cb292b80cdb6cf412ab0d9159d431671e987ad433c1f62e0988a9bc"
-
-[[linux_firmware.notice]]
-path = "NOTICE.qcom"
-url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/16a7a3f83c2f83239b0395faac8da4acbbbb0ffe/LICENSES/NOTICE.qcom"
-sha256 = "fa43e1b9a13b341a07adca9dbe73d0f9072d7966fdfe811c01f0dd2872d7309a"
 
 [[file]]
 path = "WCN7860/amss20.bin"

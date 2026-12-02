@@ -7,7 +7,7 @@
 
 ## 准备输入
 
-- 平板处于 A 槽，Arch 和 Android 已能从现有 rEFInd 启动。构建工具核对 Omarchy 4.5.0 的 EFI、Mu 固件和 Android 分派代码的 SHA-256。 [启动输入锁定清单](../../pins/boot-select.lock.toml)
+- 平板处于 A 槽，Arch 和 Android 已能从现有 rEFInd 启动。构建工具核对 Omarchy 4.5.0 的 EFI、Mu 固件和 Android 分派代码的 SHA-256。 [启动输入锁定清单](../../pins/arch-erhai.lock.toml)
 - 电脑能进入 bootloader fastboot 并识别平板，安装主机已配置 USB 串口权限。构建安装包还需要 x86_64 Linux、Docker、Python 3.12+、KVM 和从 Apple 获取的本地输入。构建候选镜像需要 Clang、LLD 和 `llvm-objcopy`。若 Android 内核采用 LZ4 压缩，还需安装 Python `lz4`。 [主机和 USB 设置](../../docs/INSTALL.md#准备) · [构建依赖及 Apple 输入](../../docs/BUILD.md#输入)
 
 ### 核对现有分区
@@ -65,7 +65,7 @@ tools/build bundle --inputs /path/to/inputs --output /path/to/build \
 构建器按现有 `macos_data` 容量生成 Data 种子。如果需要采集内存表，它会临时启动只读 RAM 环境。产物是 `bundle-refind/` 和 `boot-esp-persistent.img`。用同一次构建的启动镜像制作候选。
 
 ```sh
-python3 tools/boot-build-refind.py --inputs /path/to/inputs \
+python3 tools/boot-build-refind.py \
   --base-boot /path/to/private-backup/boot_a.img \
   --android-efi /path/to/private-backup/AndroidBootPkg.efi \
   --macos-image /path/to/build/boot-esp-persistent.img \

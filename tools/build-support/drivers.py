@@ -67,7 +67,7 @@ def sdk_headers():
     (INCLUDE / 'IOKit').mkdir(parents=True, exist_ok=True)
     for group in ('storage', 'graphics', 'hidsystem', 'hid'):
         (INCLUDE / 'IOKit' / group).symlink_to(headers / 'IOKit' / group)
-    (INCLUDE / 'IOKit/network').symlink_to(INPUTS / 'network')
+    (INCLUDE / 'IOKit/network').symlink_to(DRIVERS / 'common/network/include')
     (INCLUDE / 'HIDDriverKit').symlink_to(headers / 'HIDDriverKit')
     (INCLUDE / 'TargetConditionals.h').symlink_to(sdk / 'usr/include/TargetConditionals.h')
     return headers

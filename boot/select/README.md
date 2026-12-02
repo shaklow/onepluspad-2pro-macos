@@ -33,7 +33,7 @@ python3 tools/boot-seal-coexist.py --inputs /path/to/inputs \
   --image /path/to/combined.img --output /path/to/sealed
 ```
 
-工具从固定 Linux deb 读取清单和参考镜像，校验修后 Ubuntu Image 的锁定 SHA-256、发行版 initramfs、命令行、OS 版本和 v2 ID，再用固定版本的 Android avbtool 生成 96 MiB 的 `sealed/boot.img`。原始 v2 字节位于文件开头。默认使用 AVB NONE。要按发行版算法 SHA256_RSA4096 签名，在命令中追加 `--key /path/to/local-rsa4096.pem`，并将私钥保存在构建主机上。工具用所给密钥验证签名，将 AVB 公钥的 SHA-256 写入 `seal.json`。两种模式使用相同的载荷、SHA-256 数据描述符、rollback 元数据和页脚位置。输出目录中的 `seal.json` 记录输入和输出的 SHA-256，可与临时启动的文件核对。可选的 `--manifest /path/to/meta.json` 须与 deb 内清单逐字节相同。离线构建时将锁定版本的 `avbtool.py` 和 Linux deb 放入 `--inputs` 目录。
+工具从固定 Linux deb 读取清单和参考镜像，校验修后 Ubuntu Image 的锁定 SHA-256、发行版 initramfs、命令行、OS 版本和 v2 ID，再用随仓的 Android avbtool（`tools/build-support/avbtool.py`）生成 96 MiB 的 `sealed/boot.img`。原始 v2 字节位于文件开头。默认使用 AVB NONE。要按发行版算法 SHA256_RSA4096 签名，在命令中追加 `--key /path/to/local-rsa4096.pem`，并将私钥保存在构建主机上。工具用所给密钥验证签名，将 AVB 公钥的 SHA-256 写入 `seal.json`。两种模式使用相同的载荷、SHA-256 数据描述符、rollback 元数据和页脚位置。输出目录中的 `seal.json` 记录输入和输出的 SHA-256，可与临时启动的文件核对。可选的 `--manifest /path/to/meta.json` 须与 deb 内清单逐字节相同。离线构建时将锁定的 Linux deb 放入 `--inputs` 目录。
 
 ## 保留 Android、Ubuntu 与 macOS 的切换入口
 

@@ -15,7 +15,7 @@
 
 > **预览版**。部分功能仍在开发中。标准安装会重新分区并清空用户数据，请提前备份。已有 Arch Erhai 的设备使用独立的 rEFInd 安装流程。 [安装方式](#安装) · [免责声明](#免责声明)
 
-目前仅支持一加平板 2 Pro（海外版 OnePlus Pad 3）512 GB 版本。
+目前支持一加平板 2 Pro（OPD2413）512 GB 版本，内存 12 GB 或 16 GB。
 
 ## 亮点
 
@@ -72,7 +72,7 @@
 
 **准备**
 
-- 一加平板 2 Pro（OPD2413）512 GB 版本，已解锁 Bootloader
+- 一加平板 2 Pro（OPD2413）512 GB 版本（内存 12 GB 或 16 GB），已解锁 Bootloader
 - x86_64 Linux 主机，已安装 Docker，约 70 GiB 可用磁盘空间
 - Apple 账户（免费账户即可），用于从 Apple 开发者网站下载 Xcode SDK 与内核调试套件（KDK），存放位置见[构建](docs/BUILD.md)
 - USB-C 数据线
@@ -101,6 +101,23 @@
 ## 常见问题
 
 <details>
+<summary><b>支持哪些机型？</b></summary>
+
+一加平板 2 Pro（OPD2413）各版本：
+
+| 版本 | 能否安装 |
+| --- | --- |
+| 16 GB + 512 GB | 支持 |
+| 12 GB + 512 GB | 支持 |
+| 8 GB + 256 GB、12 GB + 256 GB | 暂不支持 |
+
+内存容量不影响安装：构建安装包时读取这台平板自己的内存布局，安装器写盘前再核对一次。存储目前只支持 512 GB：安装器按 512 GB 的分区布局规划，其他容量在写入任何内容之前就会被拒绝。海外版 OnePlus Pad 3 型号不同，暂不支持。
+
+安装器会核对机型与分区布局，不符合时拒绝安装，不会写入其他设备。
+
+</details>
+
+<details>
 <summary><b>安装是否会清除数据？能否恢复 Android？</b></summary>
 
 会清除 Android、Linux、macOS 的全部用户数据，请提前备份。原厂引导程序、固件与 Android 系统分区保持不变；写入前，安装器会将分区表与启动分区备份到主机。使用该备份运行 `tools/install restore-android` 即可恢复原厂 Android（需重新完成初始设置），见[恢复](docs/INSTALL.md#恢复)。
@@ -118,13 +135,6 @@
 <summary><b>是否支持 App Store、iCloud 与 Apple 账户？</b></summary>
 
 不支持。这些服务依赖 Mac 的安全芯片与 Apple 安全启动，本设备不具备。应用请从软件官网下载 Apple 芯片（arm64）版本安装，包括仅有 ad-hoc 签名的应用。
-
-</details>
-
-<details>
-<summary><b>支持哪些机型？</b></summary>
-
-目前仅支持一加平板 2 Pro（OPD2413）512 GB 版本。安装器会核对机型与分区布局，不符合时拒绝安装，不会写入其他设备。
 
 </details>
 

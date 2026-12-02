@@ -94,7 +94,7 @@ def native(work):
     module, = (work / 'package').glob('usr/lib/modules/*/kernel/drivers/soc/qcom/socinfo.ko')
     (root / 'lib/modules').mkdir()
     shutil.copyfile(module, root / 'lib/modules/socinfo.ko')
-    subprocess.run(['aarch64-linux-gnu-gcc', '-nostdlib', '-static', '-Wl,--build-id=none',
+    subprocess.run(['aarch64-linux-gnu-gcc', '-nostdlib', '-static', '-s', '-Wl,--build-id=none',
                     REPO / 'boot/installer/reboot-bootloader.S', '-o', root / 'bin/reboot-bootloader'], check=True)
     config = tomllib.loads((REPO / 'boards/erhai/board.toml').read_text())['installer']
     seconds = json.loads((work / 'options.json').read_text())['session_seconds']
@@ -163,7 +163,7 @@ def main():
     for pin in [*lock['deb'], build['PIN']['linux_boot']]:
         build['stage_file'](pin, args.inputs.resolve(), work / 'inputs' / pin['filename'])
     shutil.copyfile(args.linux_image, work / 'Image')
-    runpy.run_path(str(REPO / 'tools/boot-seal-coexist.py'))['avb_tool'](args.inputs.resolve(), work, build['stage_file'])
+    runpy.run_path(str(REPO / 'tools/boot-seal-coexist.py'))['avb_tool'](work)
     (work / 'options.json').write_text(json.dumps({'session_seconds': args.session_seconds}))
     linux = runpy.run_path(str(REPO / 'tools/boot-build-linux.py'))
     image = linux['toolchain'](args.inputs.resolve(), work)

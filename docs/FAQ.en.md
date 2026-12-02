@@ -3,6 +3,22 @@
 
 [中文](FAQ.md)
 
+## Which devices are supported
+
+Versions of the OnePlus Pad 2 Pro (OPD2413):
+
+| Version | Installable |
+| --- | --- |
+| 16 GB + 512 GB | Yes |
+| 12 GB + 512 GB | Yes |
+| 8 GB + 256 GB, 12 GB + 256 GB | Not yet |
+
+The amount of RAM does not matter: the bundle is built from this tablet's own memory layout, and the installer checks it again before writing. Storage is limited to 512 GB for now: the installer plans the 512 GB partition layout and refuses other capacities before writing anything. The international OnePlus Pad 3 is a different model and is not supported yet.
+
+The bootloader must be unlocked. The installer checks the model and project ID and refuses other devices. Do not run it on other devices.
+
+Other SM8750 devices cannot be installed directly either. The code keeps the chip's common parts separate from each board's parts; porting to another device means writing that board's parameters and drivers; see [architecture](ARCHITECTURE.en.md) and [contributing](../CONTRIBUTING.en.md).
+
 ## Will it erase my data, and can I go back to Android
 
 It erases your data. Installation repartitions the tablet: Android's `userdata` shrinks to 16 GiB and is erased, `metadata` is erased, and the space after it is divided anew for macOS (plus Linux with dual boot), so all Android, Linux and macOS user data is lost. The stock bootloaders and firmware, Android system partitions, slot B, vbmeta, persist and calibration partitions are untouched; the full list is in [preparation](INSTALL.en.md#preparation). The installer backs up only the partition table and boot partitions, not your files, so back up yourself first.
@@ -26,12 +42,6 @@ No. Apple Account, iCloud, the App Store and FileVault all depend on a Mac's sec
 Online system updates do not work either: the system is assembled on your computer from a fixed macOS version. Once this project supports a newer macOS version, changing versions needs a new installation; an [upgrade](INSTALL.en.md#upgrade) only updates this project's own components.
 
 You can install apps by downloading their arm64 versions from the developers' websites, including apps with only an ad-hoc signature. x86 apps do not run.
-
-## Which devices are supported
-
-Only the 512 GB OnePlus Pad 2 Pro (OPD2413), with the bootloader unlocked. The installer checks the model and project ID and accepts only this model's 512 GB partition layout; other capacities and other devices are refused. Do not run it on other devices.
-
-Other SM8750 devices cannot be installed directly either. The code keeps the chip's common parts separate from each board's parts; porting to another device means writing that board's parameters and drivers; see [architecture](ARCHITECTURE.en.md) and [contributing](../CONTRIBUTING.en.md).
 
 ## What are the default account and password
 
@@ -111,7 +121,7 @@ Remove personal information such as serial numbers, Wi‑Fi network names and ac
 
 ## Where the bundled stock firmware comes from and what rights apply
 
-The repository carries some stock files, in `firmware/vendor/erhai/` and elsewhere: the UEFI configuration, Adreno GPU firmware, WCN7860 Wi‑Fi firmware, amplifier and sensor configuration, and the panel brightness configuration. They are taken unchanged from the official OnePlus Pad 2 Pro full update `OPD2413_11.C.34_1340_202607031844`; the source partition, member path and SHA-256 of every file are in [pins/stock-license-status.lock.toml](../pins/stock-license-status.lock.toml), and the update's download address and digest in [pins/firmware.lock.toml](../pins/firmware.lock.toml).
+The repository carries some stock files, in `firmware/vendor/erhai/` and elsewhere: the UEFI configuration, Adreno GPU firmware, WCN7860 Wi‑Fi firmware, amplifier and sensor configuration, and the panel brightness configuration. They are taken unchanged from the official OnePlus Pad 2 Pro full update `OPD2413_11.C.34_1340_202607031844`; the source partition, member path and SHA-256 of every file are in [pins/stock-license-status.lock.toml](../pins/stock-license-status.lock.toml), together with the update's SHA-256 as `archive_sha256`.
 
 These files are marked `LicenseRef-OnePlus-C34-Stock`. It records provenance only; it is not a license and grants no rights: the files remain the property of OnePlus, Qualcomm and their licensors, and their original terms apply. We found no license permitting redistribution, and knowing the source and hashes does not establish permission to redistribute. Adreno's `gen80000_gmu.bin` is additionally covered by Qualcomm's license distributed with linux-firmware, `LicenseRef-LICENSE.qcom`.
 

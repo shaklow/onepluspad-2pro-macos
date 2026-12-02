@@ -6,13 +6,10 @@
 Git inputs are pinned by URL and commit; downloaded files by SHA-256. SDK settings hashes cover only SDKSettings.json, not the entire SDK. Apple inputs stay outside this repository.
 
 - [apple.lock.toml](apple.lock.toml)
-- [audio-input.lock.toml](audio-input.lock.toml)
+- [arch-erhai.lock.toml](arch-erhai.lock.toml)
 - [audio.lock.toml](audio.lock.toml)
-- [backlight.lock.toml](backlight.lock.toml)
 - [bluetooth.lock.toml](bluetooth.lock.toml)
-- [boot-select.lock.toml](boot-select.lock.toml)
 - [camera.lock.toml](camera.lock.toml)
-- [dp.lock.toml](dp.lock.toml)
 - [firmware.lock.toml](firmware.lock.toml)
 - [gpu.lock.toml](gpu.lock.toml)
 - [image-tools.lock.toml](image-tools.lock.toml)
@@ -20,13 +17,10 @@ Git inputs are pinned by URL and commit; downloaded files by SHA-256. SDK settin
 - [kernel.lock.toml](kernel.lock.toml)
 - [keyboard.lock.toml](keyboard.lock.toml)
 - [linux-build.lock.toml](linux-build.lock.toml)
-- [memory.lock.toml](memory.lock.toml)
 - [power.lock.toml](power.lock.toml)
 - [sensors.lock.toml](sensors.lock.toml)
 - [stock-license-status.lock.toml](stock-license-status.lock.toml)
-- [ufs-loader.lock.toml](ufs-loader.lock.toml)
 - [usb-host.lock.toml](usb-host.lock.toml)
-- [usb-network.lock.toml](usb-network.lock.toml)
 - [vendor-firmware.lock.toml](vendor-firmware.lock.toml)
 - [video.lock.toml](video.lock.toml)
 - [wifi.lock.toml](wifi.lock.toml)
@@ -34,4 +28,4 @@ Git inputs are pinned by URL and commit; downloaded files by SHA-256. SDK settin
 
 The builder pinned in kernel-build.lock.toml supplies its own locks for NativeMetal, metal2vulkan, Rust and build dependencies. Follow that fixed builder and its lockfiles; do not maintain a second copy of those pins.
 
-stock-license-status.lock.toml supplements the existing firmware, audio and backlight manifests with per-member redistribution status. Unknown permission is not a license grant.
+stock-license-status.lock.toml lists every bundled stock member, including the panel brightness XML, with its redistribution status. Unknown permission is not a license grant.

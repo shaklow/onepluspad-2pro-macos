@@ -1,34 +1,10 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-[board_driver]
-url = "https://github.com/yzddmr6/linux-sm8750.git"
-commit = "658c139dd9f3f51acd019545febb65f7a7956be2"
-license = "GPL-2.0-only"
-[board_driver.sha256]
-"drivers/input/keyboard/oneplus-pogo-keyboard.c" = "44ddc3c2baf7110f014d0ae89d87434b6eaf4a53e4f9e96a88ad774a12dad1c1"
-"drivers/clk/qcom/gcc-sm8750.c" = "2b6b21db2a00343337a3e33c12da654c8fd8db920221625ed274ac22bedd3296"
-"arch/arm64/boot/dts/qcom/sm8750-erhai.dts" = "92a354d364ffa9cfbac1ee9f59211932bcfdba8750c57ec52f96cb731a8900ac"
-"arch/arm64/boot/dts/qcom/sm8750.dtsi" = "0e2b82f0de6274b48ad03aea99f3558f43eb05da2de5cb3f62203a3404528be4"
-
-"drivers/tty/serial/qcom_geni_serial.c" = "81453be895aebce831ebcb9a8d8886cb167a272100867f3ecb6e7bcf5cf76fdb"
-"drivers/soc/qcom/qcom-geni-se.c" = "f8f7fc2a68e1ac8c927ac7d37c9d901c9aef75ef78f4ccc668ebe0a0ba71825e"
-"include/linux/soc/qcom/geni-se.h" = "6aab274a8a269605887d426b71022ad018d5b9439f4e5fdfc980041a457c322d"
-
+# The SMMU and Wi-Fi hardware headers the keyboard driver reads from the native
+# driver checkout (pins/kernel.lock.toml, origin "native").
 [native]
 url = "https://github.com/lenzhang/UniXNU-xiaomipad8pro.git"
-commit = "3365412ecd7bfe63fd7a7c83e309a25c8bec6119"
+commit = "2438556c77c90c22c7b76e57eb8b40c44b35f1af"
 license = "BSD-2-Clause-Patent"
 [native.sha256]
-"package/PianoKeyboard/HidDescriptors.h" = "09aa82e00d21c08d4ddab846a5bc9c1ac88e73755887330455e49243efd53ef1"
-"package/PianoKeyboard/PianoKeyboard.cpp" = "7df581846f8694eb6c782e97570a2e3ba24408fa2918851b4697a6631385fcab"
-"package/PianoBluetooth/GeniUart.h" = "831b1bc40160efbc4bfd7d8a0b8245d5403061ea19bd0430f27f45eda23e8bd2"
-"package/PianoBluetooth/BtBringup.h" = "6034c7d67534c825243552c996534685cffca4361b794679443ca319f22bd40d"
 "package/PianoWifi/WifiSmmuWindow.h" = "0e48005c9b635b92249d4611e6ec026aaf0227c2035ebb1584f043339aa642e5"
 "package/PianoWifi/WifiHw.h" = "b86a369d2df15bdd1eebb71fc15012ee01afca9e878a6064da07f00414320530"
-
-[vendor_cover]
-url = "https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8750.git"
-commit = "cc463675855afb8702a263f415330a240f5cd919"
-license = "GPL (MODULE_LICENSE; the files carry no SPDX header)"
-[vendor_cover.sha256]
-"vendor/oplus/kernel/device_info/pogo_keyboard/pogo_keyboard_core.c" = "9be8baec6421c6472de72fa7a542f59182779aa12bc82f536a205d0004a5f1c6"
-"vendor/oplus/kernel/device_info/pogo_keyboard/owb.h" = "faaef12cf224cbd69d3072e517856d2b2a7a8e2b8f2372ab7809491f5c2311d8"

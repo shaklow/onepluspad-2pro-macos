@@ -3,6 +3,22 @@
 
 [English](FAQ.en.md)
 
+## 支持哪些机型
+
+一加平板 2 Pro（OPD2413）各版本：
+
+| 版本 | 能否安装 |
+| --- | --- |
+| 16 GB + 512 GB | 支持 |
+| 12 GB + 512 GB | 支持 |
+| 8 GB + 256 GB、12 GB + 256 GB | 暂不支持 |
+
+内存容量不影响安装：构建安装包时读取这台平板自己的内存布局，安装器写盘前再核对一次。存储目前只支持 512 GB：安装器按 512 GB 的分区布局规划，其他容量在写入任何内容之前就会被拒绝。海外版 OnePlus Pad 3 型号不同，暂不支持。
+
+Bootloader 要先解锁。安装器核对机型和 project ID，别的设备都会被拒绝。请不要在别的设备上运行它。
+
+别的 SM8750 设备也不能直接装。代码把芯片通用的部分和每块板子的部分分开了，移植到别的设备要写这块板子的参数和驱动，见[架构](ARCHITECTURE.md)和[参与贡献](../CONTRIBUTING.md)。
+
 ## 会清空数据吗，能装回 Android 吗
 
 会清空。安装要重新分区：Android 的 `userdata` 缩到 16 GiB 并擦除，`metadata` 擦除，后面的空间重新分给 macOS（双系统时还有 Linux），Android、Linux、macOS 的用户数据都会丢失。原厂引导程序和固件、Android 系统分区、B 槽、vbmeta、persist 和校准分区不动，完整清单见[准备](INSTALL.md#准备)。安装器只备份分区表和启动分区，不备份你的文件，请先自己备份。
@@ -26,12 +42,6 @@
 系统在线更新也用不了：系统是在你的电脑上按固定的 macOS 版本组装的。本项目适配新的 macOS 版本后，需要重新安装才能换版本；[升级](INSTALL.md#升级)只更新本项目自己的组件。
 
 应用可以从开发者的网站下载 arm64 版本安装，包括只有 ad-hoc 签名的应用。x86 应用不能运行。
-
-## 支持哪些机型
-
-只支持一加平板 2 Pro（OPD2413）的 512 GB 版本，Bootloader 要先解锁。安装器核对机型和 project ID，只接受这款的 512 GB 分区布局，别的容量、别的设备都会被拒绝。请不要在别的设备上运行它。
-
-别的 SM8750 设备也不能直接装。代码把芯片通用的部分和每块板子的部分分开了，移植到别的设备要写这块板子的参数和驱动，见[架构](ARCHITECTURE.md)和[参与贡献](../CONTRIBUTING.md)。
 
 ## 默认账户和密码是什么
 
@@ -111,7 +121,7 @@
 
 ## 随仓的原厂固件从哪来，有什么权利
 
-仓库的 `firmware/vendor/erhai/` 等处带有一些原厂文件：UEFI 配置、Adreno GPU 固件、WCN7860 Wi‑Fi 固件、功放和传感器配置、屏幕亮度配置。它们原样取自一加平板 2 Pro 的官方完整更新包 `OPD2413_11.C.34_1340_202607031844`，每个文件的来源分区、成员路径和 SHA-256 记在 [pins/stock-license-status.lock.toml](../pins/stock-license-status.lock.toml)，更新包的下载地址和摘要在 [pins/firmware.lock.toml](../pins/firmware.lock.toml)。
+仓库的 `firmware/vendor/erhai/` 等处带有一些原厂文件：UEFI 配置、Adreno GPU 固件、WCN7860 Wi‑Fi 固件、功放和传感器配置、屏幕亮度配置。它们原样取自一加平板 2 Pro 的官方完整更新包 `OPD2413_11.C.34_1340_202607031844`，每个文件的来源分区、成员路径和 SHA-256 记在 [pins/stock-license-status.lock.toml](../pins/stock-license-status.lock.toml)，更新包的 SHA-256 记在同一文件的 `archive_sha256`。
 
 这些文件标为 `LicenseRef-OnePlus-C34-Stock`。它只记录来源，不是许可，不授予任何权利：文件仍归一加、高通和它们的许可方所有，原来的条款照旧适用。我们没有找到允许再分发的许可；知道来源和哈希也不等于有权再分发。其中 Adreno 的 `gen80000_gmu.bin` 另适用高通随 linux-firmware 发布的许可 `LicenseRef-LICENSE.qcom`。
 

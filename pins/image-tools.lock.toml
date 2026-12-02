@@ -1,20 +1,8 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 
-[unixnu-data-seed]
-git = "https://github.com/UniXNU/UniXNU.git"
-commit = "8542980d02b4d2cc5c32ee3542de1760b2562aac"
-
 [native-desktop-recipe]
 git = "https://github.com/lenzhang/UniXNU-xiaomipad8pro.git"
 commit = "2438556c77c90c22c7b76e57eb8b40c44b35f1af"
-
-[ota_extractor]
-git = "https://github.com/rhythmcache/payload-dumper-rust"
-commit = "e05d1d6fb006dd1ce472036b8bbd3cf091fde0d3"
-url = "https://github.com/rhythmcache/payload-dumper-rust/releases/download/payload-dumper-rust-v0.8.4/payload_dumper-linux-x86_64.zip"
-filename = "payload_dumper-linux-x86_64.zip"
-sha256 = "d2a7cf4d8ef4daa73ebd34e0c6f77eb6c116a1745a1b31ad897e9ce2b2f54151"
-binary_sha256 = "664a6fa2e2e319ff62776ffdb1ac555a42f85d134d3c0d525ad83cbcff6be895"
 
 [linux-apfs-rw]
 git = "https://github.com/linux-apfs/linux-apfs-rw"
@@ -53,12 +41,3 @@ filename = "linux-headers-6.14.0-29-generic_6.14.0-29.29~24.04.1_amd64.deb"
 url = "https://snapshot.ubuntu.com/ubuntu/20250901T000000Z/pool/main/l/linux-hwe-6.14/linux-headers-6.14.0-29-generic_6.14.0-29.29~24.04.1_amd64.deb"
 mirror = "https://launchpadlibrarian.net/811178248/linux-headers-6.14.0-29-generic_6.14.0-29.29~24.04.1_amd64.deb"
 sha256 = "b495d267b3f9054349dc0ffaf71b783b09880188f124cb9f8e25ce1b00e8f520"
-
-[unixnu-adt-chosen-children]
-git = "https://github.com/UniXNU/UniXNU.git"
-commit = "8542980d02b4d2cc5c32ee3542de1760b2562aac"
-path = "scripts/unixnu/devicetree.py"
-sha256 = "dd72d2e5dfa8183c9ea320a52017d424c1dee70b057972b1ad91225686c49606"
-base_commit = "c1ecc5b74c9dc4ced13bcfbd81a2c3998025a5e5"
-patch = "boot/patches/unixnu-chosen-children.patch"
-patch_sha256 = "477f27f09190d087ca1dcab37385c79191dee8c61e2e538dd76bad17aa55f8cb"

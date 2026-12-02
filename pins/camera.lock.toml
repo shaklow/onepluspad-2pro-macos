@@ -2,13 +2,3 @@
 [source]
 url = "https://github.com/lenzhang/UniXNU-xiaomipad8pro.git"
 commit = "751a0a12a6169c1af1d1d9f3e2b7ae2a8bd004cb"
-[linux]
-url = "https://github.com/yzddmr6/linux-sm8750.git"
-commit = "658c139dd9f3f51acd019545febb65f7a7956be2"
-files = ["drivers/media/i2c/sc1300cs.c", "drivers/media/i2c/sc820cs.c", "arch/arm64/boot/dts/qcom/sm8750-erhai.dts"]
-
-[phy_source]
-url = "https://github.com/yzddmr6/linux-sm8750-piano.git"
-commit = "7f8d6bedde479a01f4a05d6d0581b43c7fd20a01"
-file = "drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c"
-sha256 = "51c1101c69c5858d0a72cec74e810ea21c85561b170818ef786c198ce31ce12f"

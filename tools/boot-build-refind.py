@@ -19,7 +19,7 @@ import zlib
 REPO = Path(__file__).resolve().parents[1]
 BOOT = tomllib.loads((REPO / 'boards/erhai/board.toml').read_text())['boot']
 CFG = BOOT['refind']
-PIN = tomllib.loads((REPO / 'pins/boot-select.lock.toml').read_text())['arch_erhai']
+PIN = tomllib.loads((REPO / 'pins/arch-erhai.lock.toml').read_text())['arch_erhai']
 FORMAT = runpy.run_path(str(REPO / 'tools/boot-build-coexist.py'))
 PAGE, align, need, u32, u64 = (FORMAT[name] for name in ('PAGE', 'align', 'need', 'u32', 'u64'))
 LIMIT = CFG['boot_partition_bytes']
@@ -201,7 +201,8 @@ def check_input(path, maximum):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--inputs', type=Path, required=True, help='Pinned avbtool download cache')
+    # Older build commands supplied a download cache before avbtool was bundled.
+    parser.add_argument('--inputs', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--base-boot', type=Path, required=True, help='Local backup of the current Mu-patched boot_a')
     parser.add_argument('--android-efi', type=Path, required=True, help='Original AndroidBootPkg.efi from the rEFInd ESP')
     parser.add_argument('--macos-image', type=Path, required=True, help='Locally built boot-esp-persistent.img')
@@ -236,7 +237,7 @@ def main():
             # The AVB hash descriptor resolves the image by partition name during verification.
             image = work / 'boot.img'
             image.write_bytes(payload)
-            avb = seal['avb_tool'](args.inputs.resolve(), work, build['stage_file'])
+            avb = seal['avb_tool'](work)
             subprocess.run([sys.executable, avb, 'add_hash_footer', '--image', image, '--partition_name', 'boot',
                             '--partition_size', str(LIMIT), '--algorithm', 'NONE', '--salt', sha(payload)], check=True)
             subprocess.run([sys.executable, avb, 'verify_image', '--image', image], check=True)

@@ -5,6 +5,7 @@ time: host programs and libraries, Docker and the privileges of the linker conta
 the Apple inputs that only the user can download. Every problem is listed at once."""
 import ctypes
 import ctypes.util
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -192,6 +193,10 @@ def check(output, inputs, memory_map, serial, pin, digest):
             problems.append(f'input: {path} differs from the pinned SHA-256 {kdk["sha256"]}; download it again')
 
     docker = shutil.which('docker')
+    recipe = hashlib.sha256((REPO / 'tools/build-support/Dockerfile').read_bytes()).hexdigest()[:16]
+    if not pin['container']['image'].endswith(':' + recipe):
+        problems.append(f'project: pins/kernel-build.lock.toml [container] image must end in :{recipe}, '
+                        'the start of the SHA-256 of tools/build-support/Dockerfile')
     if not docker:
         problems.append('host: docker not found (every compiler runs in a pinned local container)')
     else:

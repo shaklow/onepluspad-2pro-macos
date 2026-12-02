@@ -12,11 +12,9 @@ work = Path('/build/audio')
 source = work / 'source/package'
 here = Path(__file__).resolve().parent
 pin = tomllib.loads((repo/'pins/power.lock.toml').read_text())
-for root, files in ((here/'protocol', pin['protocol']['sha256']),
-                    (source/'PianoPower', pin['publisher']['sha256'])):
-    for name, digest in files.items():
-        if hashlib.sha256((root/name).read_bytes()).hexdigest() != digest:
-            raise SystemExit(f'Power input mismatch: {name}')
+for name, digest in pin['publisher']['sha256'].items():
+    if hashlib.sha256((source/'PianoPower'/name).read_bytes()).hexdigest() != digest:
+        raise SystemExit(f'Power input mismatch: {name}')
 board = tomllib.loads((repo/'boards/erhai/board.toml').read_text())['power']
 if board['battery_layout'] != 'oplus' or not 1 <= board['ucsi_connector'] <= 127:
     raise ValueError('Unsupported battery layout or UCSI connector')

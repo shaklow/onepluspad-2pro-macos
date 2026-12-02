@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: BSD-2-Clause-Patent
-[tx_flow]
-url = "https://github.com/lenzhang/UniXNU-xiaomipad8pro/commit/9ee6020c9d1b36b39664c0a4ed61d5bb787f5a3a.patch"
-commit = "9ee6020c9d1b36b39664c0a4ed61d5bb787f5a3a"
-sha256 = "809e42e037ab81142cd4648b53464e0abae0a0f51a6dbc2513878f3d9996885b"
-base = "2438556c77c90c22c7b76e57eb8b40c44b35f1af"
-files = ["package/PianoDwc3/Ncm.h", "package/PianoDwc3/PianoDwc3.cpp", "package/PianoDwc3/PianoUsbNet.cpp", "package/PianoDwc3/UsbNet.h", "package/PianoDwc3/tests/ncm_host.cpp"]
-license = "BSD-2-Clause-Patent"

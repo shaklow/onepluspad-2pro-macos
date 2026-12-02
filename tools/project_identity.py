@@ -9,6 +9,8 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'onepluspad-2pro-macos'
+# The UniXNU/DarwinBoot revision of boot/darwin/DarwinBoot (see NOTICE); it names the loader in the firmware identity.
+DARWINBOOT = '8544957e04bdc43e2aac9243764ac16979f15c42'
 URL = 'https://github.com/yzddmr6/' + NAME
 # README of the installed identity directory, in both documentation languages.
 README = {
@@ -42,9 +44,8 @@ def revision():
 
 
 def firmware():
-    kernel = tomllib.loads((ROOT / 'pins/kernel-build.lock.toml').read_text())
     uefi = tomllib.loads((ROOT / 'pins/firmware.lock.toml').read_text())
-    loader = f"DarwinBoot {kernel['darwinboot']['commit'][:12]} / UEFI {uefi['tree'][0]['commit'][:12]}"
+    loader = f"DarwinBoot {DARWINBOOT[:12]} / UEFI {uefi['tree'][0]['commit'][:12]}"
     values = {'system-firmware-version': f'{NAME} {version()} ({revision()})',
               'firmware-version': loader}
     if any(len(v.encode()) >= 128 for v in values.values()):

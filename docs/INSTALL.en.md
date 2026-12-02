@@ -12,7 +12,7 @@ If this tablet already boots Arch Erhai through Mu-Silicium and rEFInd, build wi
 
 ## Preparation
 
-**Tablet**: OnePlus Pad 2 Pro, model OPD2413, 512 GB version, with the bootloader unlocked and slot A active. Ubuntu does not need to be installed first.
+**Tablet**: OnePlus Pad 2 Pro, model OPD2413, 512 GB version (12 GB or 16 GB of RAM), with the bootloader unlocked and slot A active. Ubuntu does not need to be installed first.
 
 **Computer**:
 

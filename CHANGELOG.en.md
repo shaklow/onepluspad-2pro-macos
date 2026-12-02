@@ -3,6 +3,14 @@
 
 [中文](CHANGELOG.md)
 
+## Unreleased
+
+- **Build**: rebuilding on an existing output now recompiles the Metal plugin, Turnip and the graphics bundle when their inputs change. They used to be reused whenever the old files were present, so 0.1.1 built on a 0.1.0 output kept the old Turnip and missed the 0.1.1 GPU memory cache budget fix. If you built that way, run `tools/build bundle` once more with the current version; builds in a fresh output are not affected.
+- **Build**: the few files and the XNU patches taken from community sources (Droid-VM, veil, lenzhang, UniXNU, DarwinBoot, Project-SunUEFI, UniXNU-erhai) ship with the repository instead of being downloaded one by one; their origins and licences are listed in `NOTICE`. The build products are unchanged.
+- **Build**: the optional path that re-extracted stock firmware from a full OTA package is gone; the stock files ship with the repository.
+- **Build**: the RAM installer is now the same on every build.
+- **Documentation**: the home page and the FAQ state which tablets are supported: 512 GB storage with 12 GB or 16 GB of memory.
+
 ## 0.1.1
 
 2026-12-01

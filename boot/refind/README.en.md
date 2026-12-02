@@ -7,7 +7,7 @@ This experimental entry targets the [Arch Erhai `arch-erhai` branch](https://git
 
 ## Prepare the inputs
 
-- The tablet must be on slot A, with Arch and Android already booting from its rEFInd menu. The builder verifies the Omarchy 4.5.0 EFI, Mu firmware, and Android dispatcher against their locked SHA-256 values. [Boot input lock](../../pins/boot-select.lock.toml)
+- The tablet must be on slot A, with Arch and Android already booting from its rEFInd menu. The builder verifies the Omarchy 4.5.0 EFI, Mu firmware, and Android dispatcher against their locked SHA-256 values. [Boot input lock](../../pins/arch-erhai.lock.toml)
 - The installation host needs bootloader fastboot access and USB serial permissions. Building the bundle requires x86_64 Linux, Docker, Python 3.12+, KVM, and local inputs from Apple. Building the rEFInd candidate requires Clang, LLD, and `llvm-objcopy`. For an LZ4-compressed Android kernel, also install Python `lz4`. [Host and USB setup](../../docs/INSTALL.en.md#preparation) · [Build dependencies and Apple inputs](../../docs/BUILD.en.md#inputs)
 
 ### Check the existing partitions
@@ -65,7 +65,7 @@ tools/build bundle --inputs /path/to/inputs --output /path/to/build \
 The builder sizes the Data seed for the existing `macos_data` partition. If it needs to capture the memory map, it temporarily boots the read-only RAM environment. It produces `bundle-refind/` and `boot-esp-persistent.img`. Build the candidate from that same boot image.
 
 ```sh
-python3 tools/boot-build-refind.py --inputs /path/to/inputs \
+python3 tools/boot-build-refind.py \
   --base-boot /path/to/private-backup/boot_a.img \
   --android-efi /path/to/private-backup/AndroidBootPkg.efi \
   --macos-image /path/to/build/boot-esp-persistent.img \

@@ -7,10 +7,10 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import struct
 import subprocess
 import sys
-import tarfile
 import tempfile
 import tomllib
 
@@ -24,21 +24,10 @@ def need(condition, message):
         raise ValueError(message)
 
 
-def avb_tool(inputs, work, stage_file):
-    lock = tomllib.loads((REPO / 'pins/boot-select.lock.toml').read_text())['avbtool']
-    local = inputs / lock['filename']
-    if local.is_file():
-        code = local.read_bytes()
-    else:
-        pin = lock['archive']
-        archive = work / pin['filename']
-        stage_file(pin, inputs, archive)
-        with tarfile.open(archive, 'r:gz') as source:
-            with source.extractfile(lock['filename']) as member:
-                code = member.read()
-    need(hashlib.sha256(code).hexdigest() == lock['sha256'], f'Wrong avbtool digest. Supply the pinned tool at {local}')
+def avb_tool(work):
+    # AOSP avbtool.py, imported unchanged (see NOTICE); callers load it from the work directory.
     path = work / 'avbtool.py'
-    path.write_bytes(code)
+    shutil.copyfile(REPO / 'tools/build-support/avbtool.py', path)
     return path
 
 
@@ -108,7 +97,7 @@ def main():
     inputs = args.inputs.resolve()
     with tempfile.TemporaryDirectory(dir=out.parent) as scratch:
         work = Path(scratch)
-        tool = avb_tool(inputs, work, tools['stage_file'])
+        tool = avb_tool(work)
         avb = runpy.run_path(str(tool))
         pin = tools['PIN']['linux_boot']
         package = work / pin['filename']

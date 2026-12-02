@@ -15,7 +15,7 @@ The OnePlus Pad 2 Pro runs macOS directly, with touch, a pressure-sensitive styl
 
 > **Preview release.** Some features are still in development. The standard installation repartitions the tablet and erases user data. Back up your files first. Tablets already running Arch Erhai have a separate rEFInd installation procedure. [Installation options](#install) · [Disclaimer](#disclaimer)
 
-Currently supports the OnePlus Pad 2 Pro (sold internationally as the OnePlus Pad 3), 512 GB model only.
+Currently supports the 512 GB OnePlus Pad 2 Pro (OPD2413), with 12 GB or 16 GB of RAM.
 
 ## Highlights
 
@@ -72,7 +72,7 @@ If the tablet already uses Arch Erhai with Mu-Silicium and rEFInd, verify the de
 
 **Requirements**
 
-- A OnePlus Pad 2 Pro (OPD2413), 512 GB, with an unlocked bootloader
+- A OnePlus Pad 2 Pro (OPD2413), 512 GB (12 GB or 16 GB of RAM), with an unlocked bootloader
 - An x86_64 Linux host with Docker and about 70 GiB of free disk space
 - An Apple Account (a free one suffices) to download the Xcode SDKs and the Kernel Debug Kit (KDK) from Apple's developer site; where to place them is described in [Build](docs/BUILD.en.md)
 - A USB-C data cable
@@ -101,6 +101,23 @@ Dual-boot installation, upgrades and restoring Android are covered in [Install, 
 ## FAQ
 
 <details>
+<summary><b>Which devices are supported?</b></summary>
+
+Versions of the OnePlus Pad 2 Pro (OPD2413):
+
+| Version | Installable |
+| --- | --- |
+| 16 GB + 512 GB | Yes |
+| 12 GB + 512 GB | Yes |
+| 8 GB + 256 GB, 12 GB + 256 GB | Not yet |
+
+The amount of RAM does not matter: the bundle is built from this tablet's own memory layout, and the installer checks it again before writing. Storage is limited to 512 GB for now: the installer plans the 512 GB partition layout and refuses other capacities before writing anything. The international OnePlus Pad 3 is a different model and is not supported yet.
+
+The installer checks the model and the partition layout and refuses to install on anything else, so it never writes to another device.
+
+</details>
+
+<details>
 <summary><b>Does installation erase my data? Can I restore Android?</b></summary>
 
 It erases all user data of Android, Linux and macOS, so back up first. The stock bootloaders, firmware and Android system partitions remain unchanged, and before writing the installer backs up the partition table and boot partitions to the host. Running `tools/install restore-android` with that backup restores stock Android (initial setup is required again); see [Recovery](docs/INSTALL.en.md#recovery).
@@ -118,13 +135,6 @@ The bundle contains macOS system files and Apple components, which users can onl
 <summary><b>Are the App Store, iCloud and Apple Account supported?</b></summary>
 
 No. These services depend on a Mac's security chip and Apple's secure boot, which this device lacks. Install the Apple silicon (arm64) version of apps from the developers' websites, including apps with only an ad-hoc signature.
-
-</details>
-
-<details>
-<summary><b>Which devices are supported?</b></summary>
-
-Currently only the OnePlus Pad 2 Pro (OPD2413), 512 GB. The installer checks the model and the partition layout and refuses to install on anything else, so it never writes to another device.
 
 </details>
 

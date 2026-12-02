@@ -1,18 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-[protocol]
-url = "https://github.com/IssacL04/UniXNU-Pagani-Drivers.git"
-commit = "c888efd3ce1b817d13f28783a77cf689cb2255c9"
-directory = "drivers/PaganiBattery"
-license = "BSD-2-Clause-Patent"
-
-[protocol.sha256]
-"BatteryBattmgr.c" = "2da2796519c0f26d1fc4ddfac240a99e412af04d5998a50449fe0fc20641e00b"
-"BatteryBattmgr.h" = "064e4b1501535b6a080adcf194ebadb26385d283d2d906570224f83f1fa60aa3"
-"BatteryText.h" = "aecdc690a372f9526c8e4d9fd68b5b45a40f0d822441e9ee629aa4eab5d88042"
-"LICENSE" = "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b"
-"Test/battmgr.c" = "43dd1a18002faf727e113a61252e2a240ee79c7a3690363cda57cba91e600651"
-"Test/check.h" = "9d60659f59573fa69327b580d02d732bf14d5d9e5a2f176878a8eeef23d933ca"
-
+# The battery publisher files the audio stage takes from the native source.
 [publisher]
 url = "https://github.com/lenzhang/UniXNU-xiaomipad8pro.git"
 commit = "3365412ecd7bfe63fd7a7c83e309a25c8bec6119"
