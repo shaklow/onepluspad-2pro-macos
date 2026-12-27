@@ -41,6 +41,16 @@ STATIC INTN                 mConfiguredTimeout;
 STATIC UINT64               mFailedMask;
 STATIC BOOLEAN              mCountedCurrentEntry;
 
+UINT64 ErhaiMonotonicMs(VOID)
+{
+    diag_u64 Freq = frequency();
+    if (Freq == 0) {
+        return 0;
+    }
+    diag_u64 Now = counter();
+    return (UINT64)((Now / Freq) * 1000U + ((Now % Freq) * 1000U) / Freq);
+}
+
 UINT32 ErhaiGetInstalledOs(VOID)
 {
     return (UINT32)mInstalledOs;

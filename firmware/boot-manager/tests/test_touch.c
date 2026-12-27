@@ -64,8 +64,16 @@ static const struct {
     EFI_STATUS (*CreateEvent)(UINT32, UINTN, void (*)(EFI_EVENT, void *), void *, EFI_EVENT *);
 } services = {stall, signal_event, create_event}, *gBS = &services;
 
+typedef enum {
+    ErhaiTouchIdle,
+    ErhaiTouchBusy,
+    ErhaiTouchReady,
+    ErhaiTouchFailed
+} ERHAI_TOUCH_STATUS;
+
 static diag_u64 frequency(void) { return 19200000; }
 static diag_u64 counter(void) { return now_us * 96 / 5; }
+static UINT64 ErhaiMonotonicMs(VOID) { return now_us / 1000; }
 static void MenuCheckpoint(const char *message) { snprintf(logged, sizeof(logged), "%s", message); }
 static void AsciiSPrint(char *out, size_t size, const char *format, const char *a, const char *b, UINT32 ms)
 {
@@ -104,7 +112,15 @@ static void boot(void)
     memcpy(found, tlmm, sizeof(found));
     mSpi = chip();
     mTried = mReady = mClaimed = FALSE;
+    mPointer.WaitForInput = NULL;
+    erhai_touch_async_reset(&mAsync);
     now_us = 0;
+}
+
+static void advance_ms(unsigned ms)
+{
+    now_us += (UINT64)ms * 1000U;
+    mSpi.slept_ms += ms;
 }
 
 static void check_pins_back(void) { assert(!memcmp(tlmm, found, sizeof(found))); }
@@ -246,6 +262,98 @@ static void test_reports(void)
     assert(waited() && !touch->GetState(touch, &state) && state.ActiveButtons);
 }
 
+static void test_async_start(void)
+{
+    boot();
+    EFI_ABSOLUTE_POINTER_PROTOCOL *touch = (EFI_ABSOLUTE_POINTER_PROTOCOL *)1;
+    /* First step claims pins and starts the settle window without stalling or toggling SPI. */
+    assert(ErhaiTouchStep(&touch) == ErhaiTouchBusy && !touch && now_us == 0 && mClaimed && !mSpi.selected);
+
+    /* Calling again before NT36536_SETTLE_MS elapses does no SPI work. */
+    advance_ms(499);
+    assert(ErhaiTouchStep(&touch) == ErhaiTouchBusy && !touch && !mSpi.selected);
+
+    /* Drive to completion on 5 ms menu ticks and verify bounded SRAM upload slices. */
+    unsigned load_slices = 0;
+    uint32_t max_slice_bytes = 0;
+    ERHAI_TOUCH_STATUS status = ErhaiTouchBusy;
+    for (unsigned iter = 0; iter < 500 && status == ErhaiTouchBusy; ++iter) {
+        advance_ms(5);
+        uint32_t before = mSpi.uploaded;
+        status = ErhaiTouchStep(&touch);
+        uint32_t delta = mSpi.uploaded - before;
+        if (delta > 0) {
+            load_slices++;
+            if (delta > max_slice_bytes) max_slice_bytes = delta;
+        }
+    }
+    assert(status == ErhaiTouchReady && touch == &mPointer && touch->WaitForInput == &signalled);
+    assert(mSpi.settled_ms >= 500 && mSpi.resets == 2 && mSpi.boot_ready);
+    assert(mSpi.uploaded == (0x1fe44u + 0x159f8u + 0x100u + 0x100u));
+    assert(!memcmp(sram, mTouchFirmware + 0x250, 0x1fe44));
+    assert(max_slice_bytes <= 8u * 1024u && load_slices >= 28u);
+
+    /* Subsequent steps return ready immediately without repeating startup. */
+    const UINT64 done_us = now_us;
+    touch = NULL;
+    assert(ErhaiTouchStep(&touch) == ErhaiTouchReady && touch == &mPointer && now_us == done_us && mSpi.resets == 2);
+}
+
+static void test_async_abort_and_restart(void)
+{
+    boot();
+    EFI_ABSOLUTE_POINTER_PROTOCOL *touch = NULL;
+    assert(ErhaiTouchStep(&touch) == ErhaiTouchBusy && !touch);
+    advance_ms(500);
+    for (unsigned i = 0; i < 10; ++i) {
+        advance_ms(5);
+        assert(ErhaiTouchStep(&touch) == ErhaiTouchBusy && !touch);
+    }
+    assert(mAsync.phase == ERHAI_TOUCH_ASYNC_LOAD_WRITE);
+    assert(mSpi.uploaded > 0 && mSpi.uploaded < (0x1fe44u + 0x159f8u + 0x100u + 0x100u));
+
+    /* Booting early releases pins and resets in-progress state so a return to the menu starts cleanly. */
+    ErhaiTouchRelease();
+    check_pins_back();
+    assert(!mTried && !mReady && mAsync.phase == ERHAI_TOUCH_ASYNC_IDLE);
+
+    mSpi = chip();
+    ERHAI_TOUCH_STATUS status = ErhaiTouchBusy;
+    for (unsigned i = 0; i < 500 && status == ErhaiTouchBusy; ++i) {
+        status = ErhaiTouchStep(&touch);
+        advance_ms(5);
+    }
+    assert(status == ErhaiTouchReady && touch == &mPointer && mSpi.boot_ready);
+    assert(mSpi.uploaded == (0x1fe44u + 0x159f8u + 0x100u + 0x100u));
+}
+
+static void test_async_failures(void)
+{
+    static const char *const steps[] = {"trim", "cascade", "SRAM copy", "boot state", "firmware info", "event"};
+    for (unsigned n = 0; n < 6; ++n) {
+        boot();
+        if (n == 0) mSpi.trim[0] ^= 1;
+        if (n == 1) mSpi.cascade = 1;
+        if (n == 2) mSpi.copy_polls = 1000;
+        if (n == 3) mSpi.state_polls = 1000;
+        if (n == 4) mSpi.version_bar ^= 1;
+        event_fails = n == 5;
+        EFI_ABSOLUTE_POINTER_PROTOCOL *touch = NULL;
+        ERHAI_TOUCH_STATUS status = ErhaiTouchBusy;
+        for (unsigned iter = 0; iter < 600 && status == ErhaiTouchBusy; ++iter) {
+            status = ErhaiTouchStep(&touch);
+            advance_ms(5);
+        }
+        assert(status == ErhaiTouchFailed && !touch);
+        assert(!strncmp(logged, "failed: ", 8) && !strncmp(logged + 8, steps[n], strlen(steps[n])));
+        check_pins_back();
+        const UINT64 before = now_us;
+        assert(ErhaiTouchStep(&touch) == ErhaiTouchFailed && !touch && now_us == before);
+        check_pins_back();
+    }
+    event_fails = 0;
+}
+
 int main(void)
 {
     tlmm = mmap((void *)ERHAI_TOUCH_TLMM, TLMM_WORDS * 4, PROT_READ | PROT_WRITE,
@@ -254,6 +362,9 @@ int main(void)
     test_start();
     test_failures();
     test_reports();
+    test_async_start();
+    test_async_abort_and_restart();
+    test_async_failures();
     puts("boot menu touch: passed");
     return 0;
 }

@@ -4,8 +4,18 @@
 
 EFI_ABSOLUTE_POINTER_PROTOCOL *ErhaiEnsureTouchReady(UINTN *LoadMs)
 {
-    *LoadMs = 0;
+    if (LoadMs != NULL) {
+        *LoadMs = 0;
+    }
     return NULL;
+}
+
+ERHAI_TOUCH_STATUS ErhaiTouchStep(EFI_ABSOLUTE_POINTER_PROTOCOL **OutTouch)
+{
+    if (OutTouch != NULL) {
+        *OutTouch = NULL;
+    }
+    return ErhaiTouchFailed;
 }
 
 VOID ErhaiTouchRelease(VOID)

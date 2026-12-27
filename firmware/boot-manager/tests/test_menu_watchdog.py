@@ -12,7 +12,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PATCH = HERE.parent / "unixnu-boot-manager.patch"
-LINKED = [HERE.parent / "ErhaiBootBridge.c", HERE.parent / "ErhaiTouch.c", HERE.parent / "UiPicker.c"]
+LINKED = [HERE.parent / "ErhaiBootBridge.c", HERE.parent / "ErhaiTouch.c",
+          HERE.parent / "ErhaiTouchAsync.h", HERE.parent / "UiPicker.c"]
 FUNCTION = re.compile(r"^(?:[A-Za-z_][\w ]*[ *])?(\w+) ?\((?!.*;\s*$)")
 MAX_STALL_US = 1000000
 FEEDERS = {"MenuWait", "UniXNUBootEntry"}

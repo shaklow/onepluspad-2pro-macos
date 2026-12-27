@@ -14,6 +14,7 @@ static inline void touch_delay_us(unsigned us) { gBS->Stall(us); }
 static inline void touch_sleep_ms(unsigned ms) { gBS->Stall((UINTN)ms * 1000U); }
 
 #include "Nt36536Protocol.h"
+#include "ErhaiTouchAsync.h"
 
 #define PIN_IRQ    4U
 #define PIN_COUNT  5U
@@ -28,6 +29,8 @@ STATIC struct {
 } mPins[PIN_COUNT];
 
 STATIC struct touch_spi           mSpi;
+STATIC struct erhai_touch_async   mAsync;
+STATIC diag_u64                   mInitStart;
 STATIC BOOLEAN                    mTried, mReady, mClaimed;
 STATIC BOOLEAN                    mWide, mDown, mChanged;
 STATIC EFI_ABSOLUTE_POINTER_STATE mState;
@@ -80,6 +83,9 @@ VOID ErhaiTouchRelease(VOID)
     }
     touch_spi_barrier(&mSpi);
     mClaimed = FALSE;
+    if (!mTried) {
+        erhai_touch_async_reset(&mAsync);
+    }
 }
 
 // Takes the latched report, if any: a change is a first contact, with its position, or the last one lifted.
@@ -150,49 +156,86 @@ STATIC EFI_ABSOLUTE_POINTER_MODE mMode = {
 };
 STATIC EFI_ABSOLUTE_POINTER_PROTOCOL mPointer = { .Reset = TouchReset, .GetState = TouchGetState, .Mode = &mMode };
 
-// Null, or the step that failed.
-STATIC CONST CHAR8 *StartController(VOID)
+STATIC uint64_t TouchNowMs(void)
 {
-    STATIC struct nt36536_reply Reply;
-    struct nt36536_trim         Trim;
-    struct touch_spi_levels     Levels = { 0, 0, 0 };
+    return (uint64_t)ErhaiMonotonicMs();
+}
 
-    mSpi.half_cycle_ticks = touch_spi_half_cycle_ticks(frequency(), ERHAI_TOUCH_SPI_MAX_HZ);
-    ClaimPins();
-    // When the panel was powered up is not known here.
-    touch_sleep_ms(NT36536_SETTLE_MS);
-    if (!nt36536_read_trim(&mSpi, &Trim, &Levels)) {
-        return "trim";
+STATIC VOID FinishTouchInit(CONST CHAR8 *Failed)
+{
+    mTried = TRUE;
+    mReady = Failed == NULL;
+    diag_u64 Freq   = frequency();
+    UINT32   LoadMs = (Freq != 0) ? (UINT32)((counter() - mInitStart) * 1000U / Freq) : 0;
+    CHAR8    Line[64];
+    AsciiSPrint(Line, sizeof(Line), "Menu touch %a%a (%u ms)\n", mReady ? "ready" : "failed: ", mReady ? "" : Failed,
+                LoadMs);
+    MenuCheckpoint(Line);
+    if (!mReady) {
+        ErhaiTouchRelease();
     }
-    CONST CHAR8 *Failed = nt36536_load(&mSpi, mTouchFirmware, &Reply);
-    if (Failed != NULL) {
-        return Failed;
+}
+
+ERHAI_TOUCH_STATUS ErhaiTouchStep(EFI_ABSOLUTE_POINTER_PROTOCOL **OutTouch)
+{
+    if (OutTouch != NULL) {
+        *OutTouch = NULL;
     }
-    mWide = nt36536_wide_contacts(Reply.bytes) != 0;
-    if (EFI_ERROR(gBS->CreateEvent(EVT_NOTIFY_WAIT, TPL_CALLBACK, TouchWaitNotify, NULL, &mPointer.WaitForInput))) {
-        return "event";
+    if (mTried) {
+        if (!mReady) {
+            return ErhaiTouchFailed;
+        }
+        if (!mClaimed) {
+            ClaimPins();
+        }
+        if (OutTouch != NULL) {
+            *OutTouch = &mPointer;
+        }
+        return ErhaiTouchReady;
     }
-    return NULL;
+    if (mAsync.phase == ERHAI_TOUCH_ASYNC_IDLE) {
+        mInitStart            = counter();
+        mSpi.half_cycle_ticks = touch_spi_half_cycle_ticks(frequency(), ERHAI_TOUCH_SPI_MAX_HZ);
+        ClaimPins();
+    }
+    // Bound each SPI upload slice to 12 ms / 8 KiB (~2 ms per 1 KiB block at ERHAI_TOUCH_SPI_MAX_HZ) so
+    // hardware keys are serviced between slices without stalling the menu loop.
+    enum erhai_touch_async_rc Rc = erhai_touch_async_step(&mAsync, &mSpi, mTouchFirmware, TouchNowMs, 12U, 8U);
+    if (Rc == ERHAI_TOUCH_ASYNC_BUSY) {
+        return ErhaiTouchBusy;
+    }
+    if (Rc == ERHAI_TOUCH_ASYNC_ERR) {
+        FinishTouchInit(mAsync.failed != NULL ? mAsync.failed : "unknown");
+        return ErhaiTouchFailed;
+    }
+    mWide = nt36536_wide_contacts(mAsync.reply.bytes) != 0;
+    if (mPointer.WaitForInput == NULL &&
+        EFI_ERROR(gBS->CreateEvent(EVT_NOTIFY_WAIT, TPL_CALLBACK, TouchWaitNotify, NULL, &mPointer.WaitForInput))) {
+        FinishTouchInit("event");
+        return ErhaiTouchFailed;
+    }
+    FinishTouchInit(NULL);
+    if (OutTouch != NULL) {
+        *OutTouch = &mPointer;
+    }
+    return ErhaiTouchReady;
 }
 
 EFI_ABSOLUTE_POINTER_PROTOCOL *ErhaiEnsureTouchReady(UINTN *LoadMs)
 {
-    *LoadMs = 0;
-    if (!mTried) {
-        diag_u64     Start  = counter();
-        CONST CHAR8 *Failed = StartController();
-        mTried  = TRUE;
-        mReady  = Failed == NULL;
-        *LoadMs = (UINTN)((counter() - Start) * 1000U / frequency());
-        CHAR8 Line[64];
-        AsciiSPrint(Line, sizeof(Line), "Menu touch %a%a (%u ms)\n", mReady ? "ready" : "failed: ", mReady ? "" : Failed,
-                    (UINT32)*LoadMs);
-        MenuCheckpoint(Line);
-        if (!mReady) {
-            ErhaiTouchRelease();
-        }
-    } else if (mReady && !mClaimed) {
-        ClaimPins();
+    if (LoadMs != NULL) {
+        *LoadMs = 0;
     }
-    return mReady ? &mPointer : NULL;
+    diag_u64                       Start  = counter();
+    EFI_ABSOLUTE_POINTER_PROTOCOL *Touch  = NULL;
+    ERHAI_TOUCH_STATUS             Status = ErhaiTouchStep(&Touch);
+    while (Status == ErhaiTouchBusy) {
+        touch_sleep_ms(1);
+        Status = ErhaiTouchStep(&Touch);
+    }
+    if (LoadMs != NULL) {
+        diag_u64 Freq = frequency();
+        *LoadMs       = (Freq != 0) ? (UINTN)((counter() - Start) * 1000U / Freq) : 0;
+    }
+    return (Status == ErhaiTouchReady) ? Touch : NULL;
 }

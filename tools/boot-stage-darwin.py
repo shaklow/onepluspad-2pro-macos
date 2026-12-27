@@ -178,6 +178,7 @@ def main():
     shutil.copyfile(bm_src / "ErhaiBootBridge.c", unixnu_lib / "ErhaiBootBridge.c")
     if "touch" in board_cfg:
         shutil.copyfile(bm_src / "ErhaiTouch.c", unixnu_lib / "ErhaiTouch.c")
+        shutil.copyfile(bm_src / "ErhaiTouchAsync.h", unixnu_lib / "ErhaiTouchAsync.h")
         for name in ("common/touch/TouchSpiTiming.h", "common/touch/TouchSpiTlmm.h", "board/erhai/touch/Nt36536Protocol.h"):
             shutil.copyfile(repo / "drivers" / name, unixnu_lib / Path(name).name)
         (unixnu_lib / "TouchFirmware.h").write_text(render_touch_firmware(board_files))
