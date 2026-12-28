@@ -179,6 +179,17 @@ class TabletInstaller(main.Installer):
 
     # The local backend in place of the host's link and bundle.
 
+    def boot_identity(self, words):
+        """Booted from the UniXNU menu on an Android v4 boot_a (e.g. ColorOS 15), ABL puts oplusboot.prjname in
+        bootconfig rather than /chosen/bootargs, so /chosen/erhai,abl-bootargs carries androidboot.serialno without
+        oplusboot.prjname. When oplusboot.prjname is absent on a menu boot, verify the serial and fall back to GPT."""
+        projects = [w.removeprefix('oplusboot.prjname=') for w in words if w.startswith('oplusboot.prjname=')]
+        if projects or 'androidboot.' in self.path('/proc/cmdline').read_text():
+            return super().boot_identity(words)
+        need(any(s in words for s in ('oplusboot.serialno=' + self.args.serial, 'androidboot.serialno=' + self.args.serial)),
+             'Serial port belongs to a different tablet')
+        return None
+
     def connect(self, timeout=None):
         need(self.fb.variable('current-slot') == 'a', 'Only active slot A is supported')
         # This kernel's own arguments and ABL's identity arguments, which a boot menu start has only in a copy.

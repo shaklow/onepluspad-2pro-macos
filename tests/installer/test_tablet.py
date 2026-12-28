@@ -1215,6 +1215,26 @@ class TabletFlows(unittest.TestCase):
         self.run_installer(app)
         self.assertEqual(app.model['name'], 'opd2413')
 
+    def test_started_from_menu_without_prjname_falls_back_to_gpt(self):
+        # ColorOS 15 v4 boot_a puts oplusboot.prjname in bootconfig, so /chosen/erhai,abl-bootargs has serialno only.
+        t, _ = self.install('macos')
+        (t.root / 'proc/cmdline').write_text(UEFI + '\n')
+        (t.root / 'run/erhai/abl-cmdline').write_text('androidboot.serialno=FIXTURE\n')
+        app = self.installer(t, 'update')
+        self.run_installer(app)
+        self.assertEqual(app.model['name'], 'opd2413')
+
+        # A mismatched oplusboot.prjname on a menu boot is still rejected.
+        (t.root / 'run/erhai/abl-cmdline').write_text('androidboot.serialno=FIXTURE oplusboot.prjname=99999\n')
+        with self.assertRaisesRegex(ValueError, 'Wrong board project ID'):
+            self.installer(t, 'update').connect()
+
+        # fastboot boot (androidboot.* on /proc/cmdline) still requires oplusboot.prjname.
+        (t.root / 'proc/cmdline').write_text(OWN + ' androidboot.serialno=FIXTURE\n')
+        (t.root / 'run/erhai/abl-cmdline').write_text(OWN + ' androidboot.serialno=FIXTURE\n')
+        with self.assertRaisesRegex(ValueError, 'Wrong board project ID'):
+            self.installer(t, 'update').connect()
+
     def test_abl_s_word_on_the_unlock_is_not_asked(self):
         # This environment is not the OEM's, so ABL starts it only on an unlocked bootloader (12-20: the update stopped).
         t, _ = self.install('macos')
